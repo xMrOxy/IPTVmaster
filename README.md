@@ -4,6 +4,8 @@ Adaptive single-APK IPTV player for **Android Mobile, Tablet, Android TV, Google
 
 > **Disclaimer:** IPTVmaster is strictly a media player application. It does **not** provide, host, or include any IPTV channels, playlists, or media content. Users must supply their own legal playlists or Xtream credentials.
 
+> **Language Notice:** IPTVmaster is an Italian project — the app UI is currently in **Italian**. Multi-language support (English and more) is planned and coming soon.
+
 ## Features
 
 - **Adaptive UI (Mobile + TV):** Single APK supporting touchscreens and D-pad / remote control navigation (`LEANBACK_LAUNCHER` + `LAUNCHER`).
