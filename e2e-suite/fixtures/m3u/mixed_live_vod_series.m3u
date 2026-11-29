@@ -1,0 +1,17 @@
+#EXTM3U x-tvg-url="http://mock.iptv.test/xmltv.php"
+#EXTINF:-1 tvg-id="Rai 1" group-title="Live TV",Rai 1 TS
+http://mock.iptv.test/live/demo_user/demo_pass/1819626510.ts
+#EXTINF:-1 tvg-id="euronews.it" group-title="Live TV",EuroNews HLS
+http://mock.iptv.test/live/demo_user/demo_pass/1005.m3u8
+#EXTINF:-1 tvg-id="cn.it" group-title="Live TV",Cartoon Network Extensionless
+http://mock.iptv.test/live/demo_user/demo_pass/2147483650
+#EXTINF:-1 tvg-id="" group-title="Movies",Inception Movie Path
+http://mock.iptv.test/movie/demo_user/demo_pass/5001.mp4
+#EXTINF:-1 tvg-id="" group-title="Movies",Classic Film MKV
+http://cdn.mock.iptv.test/vod/classic_film.mkv
+#EXTINF:-1 tvg-id="" group-title="Movies",Archive Clip AVI
+http://cdn.mock.iptv.test/vod/archive_clip.avi
+#EXTINF:-1 tvg-id="" group-title="Series",Breaking Bad Series Path
+http://mock.iptv.test/series/demo_user/demo_pass/300101.mp4
+#EXTINF:-1 tvg-id="" group-title="Series",Boris S02E05 Il Grande Passo
+http://cdn.mock.iptv.test/streams/boris_205.m3u8

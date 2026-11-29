@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="IPTVmaster-E2E-MissingStop">
+  <channel id="Rai 1">
+    <display-name>Rai 1</display-name>
+  </channel>
+  <channel id="euronews.it">
+    <display-name>EuroNews Italia</display-name>
+  </channel>
+  <programme start="20261127130500 +0000" channel="Rai 1">
+    <title>TG1 &amp; Meteo &lt;Live&gt;</title>
+    <desc></desc>
+  </programme>
+  <programme start="20261127140000 +0000" channel="Rai 1">
+    <title>Special &quot;Cultura&quot; &amp; &apos;Arte&apos;</title>
+    <desc/>
+  </programme>
+  <programme start="20261127150000 +0000" channel="euronews.it">
+    <title>No Stop Final Programme</title>
+  </programme>
+</tv>

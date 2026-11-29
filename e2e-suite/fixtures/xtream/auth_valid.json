@@ -1,0 +1,29 @@
+{
+  "user_info": {
+    "username": "demo_user",
+    "password": "demo_pass",
+    "message": "",
+    "auth": 1,
+    "status": "Active",
+    "exp_date": "1893456000",
+    "is_trial": "0",
+    "active_cons": "1",
+    "created_at": "1735689600",
+    "max_connections": "3",
+    "allowed_output_formats": [
+      "m3u8",
+      "ts"
+    ]
+  },
+  "server_info": {
+    "url": "mock.iptv.test",
+    "port": "80",
+    "https_port": "443",
+    "rtmp_port": "25462",
+    "server_protocol": "http",
+    "timezone": "Europe/Rome",
+    "timestamp_now": 1795785905,
+    "time_now": "2026-11-27 14:25:05",
+    "process": true
+  }
+}

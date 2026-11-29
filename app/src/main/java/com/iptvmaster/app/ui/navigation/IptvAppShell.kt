@@ -1,0 +1,321 @@
+package com.iptvmaster.app.ui.navigation
+
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.iptvmaster.app.core.common.LocalIsTv
+import com.iptvmaster.app.domain.model.PlaybackRequest
+import com.iptvmaster.app.domain.repository.ProfileRepository
+import com.iptvmaster.app.ui.home.HomeScreen
+import com.iptvmaster.app.ui.live.EpgGuideScreen
+import com.iptvmaster.app.ui.live.LiveTvScreen
+import com.iptvmaster.app.ui.login.LoginScreen
+import com.iptvmaster.app.ui.player.PlayerScreen
+import com.iptvmaster.app.ui.search.FavoritesScreen
+import com.iptvmaster.app.ui.search.SearchScreen
+import com.iptvmaster.app.ui.series.SeriesDetailScreen
+import com.iptvmaster.app.ui.series.SeriesScreen
+import com.iptvmaster.app.ui.speedtest.SpeedTestScreen
+import com.iptvmaster.app.ui.theme.IptvBackground
+import com.iptvmaster.app.ui.theme.IptvPrimary
+import com.iptvmaster.app.ui.vod.VodDetailScreen
+import com.iptvmaster.app.ui.vod.VodScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+@HiltViewModel
+class AppShellViewModel @Inject constructor(
+    profileRepository: ProfileRepository,
+) : ViewModel() {
+    val hasActiveProfile: StateFlow<Boolean?> = profileRepository.observeActiveProfile()
+        .map { it != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+}
+
+@Composable
+fun IptvAppShell(
+    appShellViewModel: AppShellViewModel = hiltViewModel(),
+) {
+    val hasActiveProfile by appShellViewModel.hasActiveProfile.collectAsStateWithLifecycle()
+    var minSplashElapsed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        delay(1600L)
+        minSplashElapsed = true
+    }
+
+    val showSplash = !minSplashElapsed || hasActiveProfile == null
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        val resolvedStart = when (hasActiveProfile) {
+            null -> null
+            true -> Route.Home.route
+            false -> Route.Login.route
+        }
+
+        if (resolvedStart != null) {
+            val navController = rememberNavController()
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = backStackEntry?.destination?.route
+            val isTv = LocalIsTv.current
+            val isPlayer = currentRoute?.startsWith("player") == true
+
+            IptvNavHost(
+                navController = navController,
+                startDestination = resolvedStart,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (!isTv && !isPlayer) Modifier.safeDrawingPadding() else Modifier),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showSplash,
+            exit = fadeOut(animationSpec = tween(durationMillis = 400)),
+        ) {
+            SplashOverlay()
+        }
+    }
+}
+
+@Composable
+private fun SplashOverlay() {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        started = true
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (started) 1f else 0.85f,
+        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        label = "splashScale",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "splashAlpha",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(IptvBackground),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .alpha(alpha),
+        ) {
+            Icon(
+                imageVector = Icons.Default.LiveTv,
+                contentDescription = null,
+                tint = IptvPrimary,
+                modifier = Modifier.size(72.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "IPTVmaster",
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IptvNavHost(
+    navController: NavHostController,
+    startDestination: String,
+    modifier: Modifier = Modifier,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        modifier = modifier,
+    ) {
+        composable(Route.Login.route) {
+            LoginScreen(
+                canNavigateBack = navController.previousBackStackEntry != null,
+                onBack = { navController.popBackStack() },
+                onNavigateHome = {
+                    navController.navigate(Route.Home.route) {
+                        popUpTo(Route.Login.route) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable(Route.Home.route) {
+            HomeScreen(
+                onOpenLiveTv = { navController.navigate(Route.LiveTv.route) },
+                onOpenVod = { navController.navigate(Route.Vod.route) },
+                onOpenSeries = { navController.navigate(Route.Series.route) },
+                onOpenEpg = { navController.navigate(Route.Epg.route) },
+                onOpenSearch = { navController.navigate(Route.Search.route) },
+                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
+                onOpenSpeedTest = { navController.navigate(Route.SpeedTest.route) },
+                onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
+                onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+                onSwitchProfile = { navController.navigate(Route.Login.route) },
+            )
+        }
+        composable(Route.LiveTv.route) {
+            LiveTvScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSearch = { navController.navigate(Route.Search.route) },
+                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+            )
+        }
+        composable(Route.Vod.route) {
+            VodScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSearch = { navController.navigate(Route.Search.route) },
+                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+                onOpenDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
+            )
+        }
+        composable(Route.Series.route) {
+            SeriesScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSearch = { navController.navigate(Route.Search.route) },
+                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+                onOpenDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
+            )
+        }
+        composable(Route.Epg.route) {
+            EpgGuideScreen(
+                onBack = { navController.popBackStack() },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+            )
+        }
+        composable(Route.Search.route) {
+            SearchScreen(
+                onBack = { navController.popBackStack() },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+                onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
+                onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
+            )
+        }
+        composable(Route.Favorites.route) {
+            FavoritesScreen(
+                onBack = { navController.popBackStack() },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+                onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
+                onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
+            )
+        }
+        composable(Route.SpeedTest.route) {
+            SpeedTestScreen(
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Route.VodDetail.route,
+            arguments = listOf(navArgument("vodId") { type = NavType.LongType }),
+        ) { entry ->
+            val vodId = entry.arguments?.getLong("vodId") ?: 0L
+            VodDetailScreen(
+                vodId = vodId,
+                onBack = { navController.popBackStack() },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+            )
+        }
+        composable(
+            route = Route.SeriesDetail.route,
+            arguments = listOf(navArgument("seriesId") { type = NavType.LongType }),
+        ) { entry ->
+            val seriesId = entry.arguments?.getLong("seriesId") ?: 0L
+            SeriesDetailScreen(
+                seriesId = seriesId,
+                onBack = { navController.popBackStack() },
+                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
+            )
+        }
+        composable(
+            route = Route.Player.route,
+            arguments = listOf(
+                navArgument("profileId") { type = NavType.LongType },
+                navArgument("contentType") { type = NavType.StringType },
+                navArgument("contentId") { type = NavType.LongType },
+                navArgument("seriesId") { type = NavType.LongType; defaultValue = -1L },
+                navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                navArgument("subtitle") { type = NavType.StringType; defaultValue = "" },
+                navArgument("artworkUrl") { type = NavType.StringType; defaultValue = "" },
+                navArgument("streamUrl") { type = NavType.StringType; defaultValue = "" },
+                navArgument("resumeMs") { type = NavType.LongType; defaultValue = 0L },
+            ),
+        ) { entry ->
+            val args = entry.arguments!!
+            val req = PlaybackRequest(
+                profileId = args.getLong("profileId"),
+                contentType = parseMediaType(args.getString("contentType")),
+                contentId = args.getLong("contentId"),
+                seriesId = args.getLong("seriesId").takeIf { it > 0L },
+                title = Uri.decode(args.getString("title").orEmpty()),
+                subtitle = Uri.decode(args.getString("subtitle").orEmpty()).takeIf { it.isNotBlank() },
+                artworkUrl = Uri.decode(args.getString("artworkUrl").orEmpty()).takeIf { it.isNotBlank() },
+                streamUrl = Uri.decode(args.getString("streamUrl").orEmpty()),
+                resumePositionMs = args.getLong("resumeMs"),
+            )
+            PlayerScreen(
+                request = req,
+                onBack = { navController.popBackStack() },
+            )
+        }
+    }
+}

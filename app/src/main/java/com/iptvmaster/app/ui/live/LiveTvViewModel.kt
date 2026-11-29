@@ -1,0 +1,185 @@
+package com.iptvmaster.app.ui.live
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import com.iptvmaster.app.domain.model.Category
+import com.iptvmaster.app.domain.model.Channel
+import com.iptvmaster.app.domain.model.EpgProgram
+import com.iptvmaster.app.domain.model.MediaType
+import com.iptvmaster.app.domain.repository.CatalogRepository
+import com.iptvmaster.app.domain.repository.EpgRepository
+import com.iptvmaster.app.domain.repository.ProfileRepository
+import com.iptvmaster.app.domain.repository.UserLibraryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class LiveTvViewModel @Inject constructor(
+    private val profileRepository: ProfileRepository,
+    private val catalogRepository: CatalogRepository,
+    private val epgRepository: EpgRepository,
+    private val userLibraryRepository: UserLibraryRepository,
+) : ViewModel() {
+
+    private val activeProfile = profileRepository.observeActiveProfile()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _selectedCategoryId = MutableStateFlow<String?>(null)
+    val selectedCategoryId: StateFlow<String?> = _selectedCategoryId.asStateFlow()
+
+    private val _selectedChannel = MutableStateFlow<Channel?>(null)
+    val selectedChannel: StateFlow<Channel?> = _selectedChannel.asStateFlow()
+
+    private val _isSyncingEpg = MutableStateFlow(false)
+    val isSyncingEpg: StateFlow<Boolean> = _isSyncingEpg.asStateFlow()
+
+    val categories: StateFlow<List<Category>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else catalogRepository.observeCategories(profile.id, MediaType.LIVE)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val channelsPaged: Flow<PagingData<Channel>> = combine(
+        activeProfile,
+        _selectedCategoryId,
+    ) { profile, categoryId -> profile?.id to categoryId }
+        .flatMapLatest { (profileId, categoryId) ->
+            if (profileId == null) flowOf(PagingData.empty())
+            else catalogRepository.observeChannelsPaged(profileId, categoryId)
+        }
+        .cachedIn(viewModelScope)
+
+    val selectedChannelEpg: StateFlow<List<EpgProgram>> = combine(
+        activeProfile,
+        _selectedChannel,
+    ) { profile, channel -> profile?.id to channel }
+        .flatMapLatest { (profileId, channel) ->
+            val epgId = channel?.epgChannelId
+            if (profileId == null || epgId.isNullOrBlank()) {
+                flowOf(emptyList())
+            } else {
+                val now = System.currentTimeMillis()
+                epgRepository.observeProgramsForChannel(
+                    profileId = profileId,
+                    epgChannelId = epgId,
+                    fromMs = now - 3_600_000L,
+                    toMs = now + 24 * 3_600_000L,
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allWindowEpg: StateFlow<List<EpgProgram>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) {
+                flowOf(emptyList())
+            } else {
+                val now = System.currentTimeMillis()
+                epgRepository.observeAllProgramsInWindow(
+                    profileId = profile.id,
+                    fromMs = now - 3_600_000L,
+                    toMs = now + 12 * 3_600_000L,
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val currentProgramsByChannel: StateFlow<Map<String, EpgProgram>> = allWindowEpg
+        .map { programs ->
+            val now = System.currentTimeMillis()
+            programs
+                .groupBy { it.epgChannelId }
+                .mapValues { (_, list) ->
+                    list.firstOrNull { it.startTimeMs <= now && it.endTimeMs > now }
+                        ?: list.firstOrNull { it.endTimeMs > now }
+                        ?: list.first()
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private var epgAutoSyncAttempted = false
+
+    fun ensureEpgLoaded() {
+        if (epgAutoSyncAttempted) return
+        viewModelScope.launch {
+            if (allWindowEpg.value.isNotEmpty()) {
+                epgAutoSyncAttempted = true
+                return@launch
+            }
+            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+            epgAutoSyncAttempted = true
+            _isSyncingEpg.value = true
+            epgRepository.syncXmltv(profileId)
+            _isSyncingEpg.value = false
+        }
+    }
+
+    val topChannels: StateFlow<List<Channel>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else catalogRepository.observeTopChannels(profile.id, limit = 100)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val favoriteChannelIds: StateFlow<Set<Long>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptySet())
+            else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.LIVE)
+                .map { list -> list.map { it.contentId }.toSet() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun selectCategory(categoryId: String?) {
+        _selectedCategoryId.value = categoryId
+    }
+
+    fun selectChannelForEpg(channel: Channel) {
+        _selectedChannel.value = channel
+        viewModelScope.launch {
+            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+            epgRepository.refreshShortEpg(
+                profileId = profileId,
+                streamId = channel.id,
+                epgChannelId = channel.epgChannelId ?: channel.id.toString(),
+            )
+        }
+    }
+
+    fun syncXmltv() {
+        if (_isSyncingEpg.value) return
+        viewModelScope.launch {
+            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+            _isSyncingEpg.value = true
+            epgRepository.syncXmltv(profileId)
+            _isSyncingEpg.value = false
+        }
+    }
+
+    fun toggleFavorite(channel: Channel) {
+        viewModelScope.launch {
+            userLibraryRepository.toggleFavorite(
+                profileId = channel.profileId,
+                type = MediaType.LIVE,
+                contentId = channel.id,
+                title = channel.name,
+                artworkUrl = channel.logoUrl,
+            )
+        }
+    }
+}

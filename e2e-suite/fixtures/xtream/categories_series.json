@@ -1,0 +1,12 @@
+[
+  {
+    "category_id": "201",
+    "category_name": "Drama Series",
+    "parent_id": 0
+  },
+  {
+    "category_id": "202",
+    "category_name": "Comedy & Animation",
+    "parent_id": 0
+  }
+]

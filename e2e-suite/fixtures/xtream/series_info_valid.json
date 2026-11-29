@@ -1,0 +1,108 @@
+{
+  "seasons": [
+    {
+      "air_date": "2008-01-20",
+      "episode_count": 2,
+      "id": 30011,
+      "name": "Season 1",
+      "overview": "First season of Breaking Bad.",
+      "season_number": 1,
+      "cover": "https://mock.iptv.test/posters/bb_s1.jpg",
+      "cover_big": "https://mock.iptv.test/posters/bb_s1_big.jpg"
+    },
+    {
+      "air_date": "2009-03-08",
+      "episode_count": 1,
+      "id": 30012,
+      "name": "Season 2",
+      "overview": "Second season of Breaking Bad.",
+      "season_number": 2,
+      "cover": "https://mock.iptv.test/posters/bb_s2.jpg",
+      "cover_big": "https://mock.iptv.test/posters/bb_s2_big.jpg"
+    }
+  ],
+  "info": {
+    "name": "Breaking Bad",
+    "cover": "https://mock.iptv.test/posters/breaking_bad.jpg",
+    "plot": "A chemistry teacher turns to manufacturing to secure his family's future.",
+    "cast": "Bryan Cranston, Aaron Paul",
+    "director": "Vince Gilligan",
+    "genre": "Crime, Drama",
+    "releaseDate": "2008-01-20",
+    "last_modified": "1735689600",
+    "rating": "9.5",
+    "rating_5based": 4.75,
+    "backdrop_path": [
+      "https://mock.iptv.test/backdrops/bb1.jpg"
+    ],
+    "youtube_trailer": "HhesaQXLuRY",
+    "episode_run_time": "45",
+    "category_id": "201"
+  },
+  "episodes": {
+    "1": [
+      {
+        "id": "300101",
+        "episode_num": 1,
+        "title": "Pilot",
+        "container_extension": "mp4",
+        "info": {
+          "air_date": "2008-01-20",
+          "crew": "Vince Gilligan",
+          "duration_secs": 3480,
+          "duration": "00:58:00",
+          "movie_image": "https://mock.iptv.test/episodes/bb_s1e1.jpg",
+          "plot": "Walter White begins his new venture.",
+          "rating": 9.0,
+          "season": 1
+        },
+        "custom_sid": "",
+        "added": "1735689600",
+        "season": 1,
+        "direct_source": ""
+      },
+      {
+        "id": 2147483802,
+        "episode_num": 2,
+        "title": "Cat's in the Bag...",
+        "container_extension": "mp4",
+        "info": {
+          "air_date": "2008-01-27",
+          "crew": "Adam Bernstein",
+          "duration_secs": 2880,
+          "duration": "00:48:00",
+          "movie_image": "https://mock.iptv.test/episodes/bb_s1e2.jpg",
+          "plot": "Walt and Jesse deal with the aftermath.",
+          "rating": "8.7",
+          "season": 1
+        },
+        "custom_sid": "",
+        "added": "1735689600",
+        "season": 1,
+        "direct_source": ""
+      }
+    ],
+    "2": [
+      {
+        "id": "300201",
+        "episode_num": 1,
+        "title": "Seven Thirty-Seven",
+        "container_extension": "mkv",
+        "info": {
+          "air_date": "2009-03-08",
+          "crew": "Bryan Cranston",
+          "duration_secs": 2820,
+          "duration": "00:47:00",
+          "movie_image": "https://mock.iptv.test/episodes/bb_s2e1.jpg",
+          "plot": "Walt calculates what he needs.",
+          "rating": 8.9,
+          "season": 2
+        },
+        "custom_sid": "",
+        "added": "1735689600",
+        "season": 2,
+        "direct_source": ""
+      }
+    ]
+  }
+}
