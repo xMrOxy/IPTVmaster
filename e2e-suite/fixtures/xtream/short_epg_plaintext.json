@@ -1,0 +1,30 @@
+{
+  "epg_listings": [
+    {
+      "id": "10",
+      "epg_id": "Rai 1",
+      "title": "Tg1 Mattina",
+      "lang": "it",
+      "start": "20261127140500 +01:00",
+      "end": "20261127160000 +01:00",
+      "description": "Notiziario del mattino e rassegna stampa.",
+      "channel_id": "Rai 1",
+      "start_timestamp": 1795784700,
+      "stop_timestamp": 1795791600,
+      "now_playing": "0",
+      "has_archive": false
+    },
+    {
+      "id": "11",
+      "epg_id": "Rai 1",
+      "title": "Meteo & Viabilità",
+      "start": "2026-11-27 15:00:00",
+      "end": "2026-11-27 16:30:00",
+      "channel_id": "Rai 1",
+      "start_timestamp": 1795791600,
+      "stop_timestamp": 1795797000,
+      "now_playing": true,
+      "has_archive": 1
+    }
+  ]
+}

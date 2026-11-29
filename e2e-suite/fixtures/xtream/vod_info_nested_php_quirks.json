@@ -1,0 +1,22 @@
+{
+  "info": {
+    "name": "The Matrix",
+    "movie_image": "https://mock.iptv.test/posters/matrix.jpg",
+    "backdrop_path": "",
+    "video": [],
+    "audio": [],
+    "duration_secs": "",
+    "duration": "",
+    "rating": "N/A"
+  },
+  "movie_data": {
+    "stream_id": 5004,
+    "name": "The Matrix (1999)",
+    "added": "1735689600",
+    "category_id": "101",
+    "category_ids": [101],
+    "container_extension": "mp4",
+    "custom_sid": "",
+    "direct_source": "https://cdn.mock.iptv.test/movies/matrix.mp4"
+  }
+}

@@ -1,0 +1,131 @@
+package com.iptvmaster.app.ui.vod
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import com.iptvmaster.app.core.common.AppResult
+import com.iptvmaster.app.domain.model.Category
+import com.iptvmaster.app.domain.model.MediaType
+import com.iptvmaster.app.domain.model.VodItem
+import com.iptvmaster.app.domain.model.WatchHistoryItem
+import com.iptvmaster.app.domain.repository.CatalogRepository
+import com.iptvmaster.app.domain.repository.ProfileRepository
+import com.iptvmaster.app.domain.repository.UserLibraryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class VodViewModel @Inject constructor(
+    private val profileRepository: ProfileRepository,
+    private val catalogRepository: CatalogRepository,
+    private val userLibraryRepository: UserLibraryRepository,
+) : ViewModel() {
+
+    private val activeProfile = profileRepository.observeActiveProfile()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _selectedCategoryId = MutableStateFlow<String?>(null)
+    val selectedCategoryId: StateFlow<String?> = _selectedCategoryId.asStateFlow()
+
+    private val _isContinueWatchingSelected = MutableStateFlow(false)
+    val isContinueWatchingSelected: StateFlow<Boolean> = _isContinueWatchingSelected.asStateFlow()
+
+    val continueWatchingVods: StateFlow<List<WatchHistoryItem>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else userLibraryRepository.observeContinueWatching(profile.id, limit = 50)
+                .map { list -> list.filter { it.contentType == MediaType.VOD } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _detailItem = MutableStateFlow<VodItem?>(null)
+    val detailItem: StateFlow<VodItem?> = _detailItem.asStateFlow()
+
+    private val _isLoadingDetail = MutableStateFlow(false)
+    val isLoadingDetail: StateFlow<Boolean> = _isLoadingDetail.asStateFlow()
+
+    val categories: StateFlow<List<Category>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else catalogRepository.observeCategories(profile.id, MediaType.VOD)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val vodsPaged: Flow<PagingData<VodItem>> = combine(
+        activeProfile,
+        _selectedCategoryId,
+    ) { profile, categoryId -> profile?.id to categoryId }
+        .flatMapLatest { (profileId, categoryId) ->
+            if (profileId == null) flowOf(PagingData.empty())
+            else catalogRepository.observeVodsPaged(profileId, categoryId)
+        }
+        .cachedIn(viewModelScope)
+
+    val isDetailFavorite: StateFlow<Boolean> = combine(
+        activeProfile,
+        _detailItem,
+    ) { profile, item -> profile?.id to item?.id }
+        .flatMapLatest { (profileId, vodId) ->
+            if (profileId == null || vodId == null) flowOf(false)
+            else userLibraryRepository.isFavorite(profileId, MediaType.VOD, vodId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val favoriteVodIds: StateFlow<Set<Long>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptySet())
+            else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.VOD)
+                .map { list -> list.map { it.contentId }.toSet() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun selectCategory(categoryId: String?) {
+        _isContinueWatchingSelected.value = false
+        _selectedCategoryId.value = categoryId
+    }
+
+    fun selectContinueWatching() {
+        _isContinueWatchingSelected.value = true
+    }
+
+    fun loadDetail(vodId: Long) {
+        viewModelScope.launch {
+            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+            _isLoadingDetail.value = true
+            when (val res = catalogRepository.getVodDetail(profileId, vodId)) {
+                is AppResult.Success -> _detailItem.value = res.data
+                is AppResult.Error -> Unit
+            }
+            _isLoadingDetail.value = false
+        }
+    }
+
+    suspend fun getResumePositionMs(vod: VodItem): Long =
+        userLibraryRepository.getResumePositionMs(vod.profileId, MediaType.VOD, vod.id)
+
+    fun toggleFavorite(vod: VodItem) {
+        viewModelScope.launch {
+            userLibraryRepository.toggleFavorite(
+                profileId = vod.profileId,
+                type = MediaType.VOD,
+                contentId = vod.id,
+                title = vod.name,
+                artworkUrl = vod.posterUrl,
+            )
+        }
+    }
+}

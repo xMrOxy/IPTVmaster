@@ -1,0 +1,8 @@
+﻿#EXTM3U x-tvg-url="http://mock.iptv.test/xmltv.php"
+
+# Comment line before first channel
+#EXTINF:0 tvg-id="" tvg-name="News, Sports & Talk" group-title="Italia, HD",Canale News, HD
+http://mock.iptv.test/live/demo_user/demo_pass/1819626510.m3u8
+
+#EXTINF:-1 tvg-id="skysport1.it" tvg-name="Sport, Calcio 4K" tvg-logo="https://mock.iptv.test/logos/sport.png" group-title="Sports, Live",Sky Sport, Uno
+http://mock.iptv.test/live/demo_user/demo_pass/2144287060.ts

@@ -1,0 +1,50 @@
+{
+  "info": {
+    "tmdb_id": 27205,
+    "name": "Inception",
+    "o_name": "Inception",
+    "cover_big": "https://mock.iptv.test/posters/inception_big.jpg",
+    "movie_image": "https://mock.iptv.test/posters/inception.jpg",
+    "releasedate": "2010-07-16",
+    "episode_run_time": "148",
+    "youtube_trailer": "YoHD9XEInc0",
+    "director": "Christopher Nolan",
+    "actors": "Leonardo DiCaprio, Joseph Gordon-Levitt, Elliot Page",
+    "cast": "Leonardo DiCaprio, Joseph Gordon-Levitt, Elliot Page",
+    "description": "A thief who steals corporate secrets through dream-sharing technology.",
+    "plot": "Dom Cobb is a skilled thief, the absolute best in the dangerous art of extraction.",
+    "age": "PG-13",
+    "mpaa_rating": "PG-13",
+    "country": "USA",
+    "genre": "Action, Sci-Fi",
+    "backdrop_path": [
+      "https://mock.iptv.test/backdrops/inception1.jpg",
+      "https://mock.iptv.test/backdrops/inception2.jpg"
+    ],
+    "duration_secs": 8880,
+    "duration": "02:28:00",
+    "video": {
+      "index": 0,
+      "codec_name": "h264",
+      "width": 1920,
+      "height": 1080
+    },
+    "audio": {
+      "index": 1,
+      "codec_name": "aac",
+      "channels": 2
+    },
+    "bitrate": 4500,
+    "rating": "8.8"
+  },
+  "movie_data": {
+    "stream_id": 5001,
+    "name": "Inception (2010)",
+    "added": "1735689600",
+    "category_id": "101",
+    "category_ids": [101],
+    "container_extension": "mp4",
+    "custom_sid": "",
+    "direct_source": ""
+  }
+}

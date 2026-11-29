@@ -1,0 +1,24 @@
+{
+  "seasons": [],
+  "info": {
+    "name": "Boris",
+    "cover": "https://mock.iptv.test/posters/boris.jpg",
+    "backdrop_path": "",
+    "rating": 8.9,
+    "category_id": "202"
+  },
+  "episodes": {
+    "1": [
+      {
+        "id": "400101",
+        "episode_num": "1",
+        "title": "Il mio primo giorno",
+        "container_extension": "mp4",
+        "info": [],
+        "custom_sid": "",
+        "added": "1735689600",
+        "direct_source": ""
+      }
+    ]
+  }
+}

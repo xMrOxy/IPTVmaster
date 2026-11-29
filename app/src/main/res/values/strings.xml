@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">IPTVmaster</string>
+    <string name="loading_default">Loading…</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="action_retry">Retry</string>
+    <string name="empty_default_title">Nothing here yet</string>
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_error_icon">Error</string>
+    <string name="cd_empty_icon">Empty</string>
+</resources>

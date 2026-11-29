@@ -1,0 +1,17 @@
+[
+  {
+    "category_id": "101",
+    "category_name": "Action & Sci-Fi",
+    "parent_id": 0
+  },
+  {
+    "category_id": "102",
+    "category_name": "Italian Cinema",
+    "parent_id": "0"
+  },
+  {
+    "category_id": "103",
+    "category_name": "Documentaries",
+    "parent_id": null
+  }
+]

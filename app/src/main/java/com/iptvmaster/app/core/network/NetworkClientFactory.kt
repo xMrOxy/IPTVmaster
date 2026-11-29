@@ -1,0 +1,63 @@
+package com.iptvmaster.app.core.network
+
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+object NetworkClientFactory {
+    const val PLACEHOLDER_BASE_URL = "https://localhost/"
+    const val DEFAULT_USER_AGENT = "IPTVmaster/1.0"
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun createJson(): Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        explicitNulls = false
+    }
+
+    fun createOkHttpClient(
+        userAgent: String = DEFAULT_USER_AGENT,
+        connectTimeoutSeconds: Long = 30L,
+        readTimeoutSeconds: Long = 120L,
+        writeTimeoutSeconds: Long = 30L,
+    ): OkHttpClient {
+        val userAgentInterceptor = Interceptor { chain ->
+            val original = chain.request()
+            val request = if (original.header("User-Agent") == null) {
+                original.newBuilder()
+                    .header("User-Agent", userAgent)
+                    .build()
+            } else {
+                original
+            }
+            chain.proceed(request)
+        }
+
+        return OkHttpClient.Builder()
+            .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
+            .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .addInterceptor(userAgentInterceptor)
+            .build()
+    }
+
+    fun createRetrofit(
+        okHttpClient: OkHttpClient,
+        json: Json,
+    ): Retrofit {
+        return Retrofit.Builder()
+            .baseUrl(PLACEHOLDER_BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+    }
+}

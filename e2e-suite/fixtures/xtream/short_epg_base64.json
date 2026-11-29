@@ -1,0 +1,32 @@
+{
+  "epg_listings": [
+    {
+      "id": "1",
+      "epg_id": "Rai 1",
+      "title": "TGEgdm9sdGEgYnVvbmE=",
+      "lang": "it",
+      "start": "20261127140500 +01:00",
+      "end": "20261127160000 +01:00",
+      "description": "U3QyMDI2IFB1bnRhdGEgZGVsIDI3LzExLzIwMjYgLSBJbnRlcnZpc3RlIGZhY2NpYSBhIGZhY2NpYSwgc3BldHRhY29sbywgbXVzaWNhIGUgYXR0dWFsaXTDoC4=",
+      "channel_id": "Rai 1",
+      "start_timestamp": "1795784700",
+      "stop_timestamp": "1795791600",
+      "now_playing": 1,
+      "has_archive": 0
+    },
+    {
+      "id": "2",
+      "epg_id": "Rai 1",
+      "title": "Q2FmZsOoICYgQXR0dWFsaXTDoCDigJQgRWRpemlvbmUgU2VyYQ==",
+      "lang": "it",
+      "start": "20261127160000 +01:00",
+      "end": "20261127173000 +01:00",
+      "description": "QXBwcm9mb25kaW1lbnRpIGN1bHR1cmFsaSwgc3BvcnQgZSBjcm9uYWNhIGRhbGwnSXRhbGlhIGUgZGFsIG1vbmRvIChjaXR0w6AgJiBzb2NpZXTDoCku",
+      "channel_id": "Rai 1",
+      "start_timestamp": "1795791600",
+      "stop_timestamp": "1795797000",
+      "now_playing": 0,
+      "has_archive": 0
+    }
+  ]
+}

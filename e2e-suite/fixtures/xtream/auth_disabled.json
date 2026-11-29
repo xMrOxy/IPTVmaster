@@ -1,0 +1,8 @@
+{
+  "user_info": {
+    "auth": 0,
+    "status": "Disabled",
+    "message": "Credenziali non valide o account disabilitato."
+  },
+  "server_info": {}
+}

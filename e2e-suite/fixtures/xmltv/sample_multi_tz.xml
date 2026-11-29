@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="IPTVmaster-E2E">
+  <channel id="Rai 1">
+    <display-name>Rai 1</display-name>
+    <icon src="https://mock.iptv.test/logos/rai1.png"/>
+  </channel>
+  <channel id="skysport1.it">
+    <display-name>Sky Sport Uno</display-name>
+    <icon src="https://mock.iptv.test/logos/skysport1.png"/>
+  </channel>
+  <channel id="euronews.it">
+    <display-name>EuroNews Italia</display-name>
+    <icon src="https://mock.iptv.test/logos/euronews.png"/>
+  </channel>
+  <channel id="cn.it">
+    <display-name>Cartoon Network</display-name>
+    <icon src="https://mock.iptv.test/logos/cn.png"/>
+  </channel>
+  <programme start="20261127130500 +0000" stop="20261127150000 +0000" channel="Rai 1">
+    <title>La volta buona</title>
+    <desc>St2026 Puntata del 27/11/2026 - Interviste, spettacolo e attualità.</desc>
+    <icon src="https://mock.iptv.test/epg/rai1_p1.jpg"/>
+  </programme>
+  <programme start="20261127160000 +01:00" stop="20261127173000 +01:00" channel="Rai 1">
+    <title>Caffè &amp; Attualità — Edizione Sera</title>
+    <desc>Approfondimenti su città &amp; società — è à ò ù €.</desc>
+  </programme>
+  <programme start="20261127150000" stop="20261127163000" channel="skysport1.it">
+    <title>Calcio Live</title>
+    <desc>Diretta stadio senza offset esplicito (UTC).</desc>
+  </programme>
+  <programme start="20261127100000 -0500" stop="20261127113000 -0500" channel="euronews.it">
+    <title>World Markets</title>
+    <desc>Morning briefing from New York (-0500 -> 15:00Z to 16:30Z).</desc>
+  </programme>
+  <programme start="20261127150000 +0000" stop="20261127160000 +0000" channel="cn.it">
+    <title>Adventure Time</title>
+    <desc>Episodio speciale.</desc>
+  </programme>
+</tv>

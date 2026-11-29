@@ -1,0 +1,61 @@
+[
+  {
+    "num": 1,
+    "name": "Breaking Bad",
+    "series_id": 3001,
+    "cover": "https://mock.iptv.test/posters/breaking_bad.jpg",
+    "plot": "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing.",
+    "cast": "Bryan Cranston, Aaron Paul",
+    "director": "Vince Gilligan",
+    "genre": "Crime, Drama",
+    "releaseDate": "2008-01-20",
+    "last_modified": "1735689600",
+    "rating": "9.5",
+    "rating_5based": 4.75,
+    "backdrop_path": [
+      "https://mock.iptv.test/backdrops/bb1.jpg"
+    ],
+    "youtube_trailer": "HhesaQXLuRY",
+    "episode_run_time": "45",
+    "category_id": "201",
+    "category_ids": [201]
+  },
+  {
+    "num": 2,
+    "name": "Boris",
+    "series_id": 2147483701,
+    "cover": "https://mock.iptv.test/posters/boris.jpg",
+    "plot": "Dietro le quinte di una fiction italiana sgangherata.",
+    "cast": "Francesco Pannofino, Pietro Sermonti",
+    "director": "Giacomo Ciarrapico",
+    "genre": "Comedy",
+    "releaseDate": "2007-04-16",
+    "last_modified": "1735689600",
+    "rating": 8.9,
+    "rating_5based": "4.45",
+    "backdrop_path": "https://mock.iptv.test/backdrops/boris.jpg",
+    "youtube_trailer": "",
+    "episode_run_time": 30,
+    "category_id": "202",
+    "category_ids": ["202"]
+  },
+  {
+    "num": 3,
+    "name": "Empty Series",
+    "series_id": 3003,
+    "cover": null,
+    "plot": "",
+    "cast": "",
+    "director": "",
+    "genre": "",
+    "releaseDate": "",
+    "last_modified": "0",
+    "rating": "",
+    "rating_5based": null,
+    "backdrop_path": "",
+    "youtube_trailer": "",
+    "episode_run_time": null,
+    "category_id": "201",
+    "category_ids": [201]
+  }
+]

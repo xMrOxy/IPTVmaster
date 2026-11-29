@@ -1,0 +1,416 @@
+package com.iptvmaster.app.ui.live
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.collectAsLazyPagingItems
+import coil3.compose.AsyncImage
+import com.iptvmaster.app.core.common.LocalIsTv
+import com.iptvmaster.app.core.common.TimestampUtils
+import com.iptvmaster.app.domain.model.Channel
+import com.iptvmaster.app.domain.model.MediaType
+import com.iptvmaster.app.domain.model.PlaybackRequest
+import com.iptvmaster.app.ui.components.CatalogBrowserScaffold
+import com.iptvmaster.app.ui.components.EmptyState
+import com.iptvmaster.app.ui.components.FocusableCard
+import com.iptvmaster.app.ui.theme.IptvSurface
+import com.iptvmaster.app.ui.theme.LocalSpacing
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun LiveTvScreen(
+    onBack: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
+    onPlay: (PlaybackRequest) -> Unit,
+    viewModel: LiveTvViewModel = hiltViewModel(),
+) {
+    val isTv = LocalIsTv.current
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
+    val channels = viewModel.channelsPaged.collectAsLazyPagingItems()
+    val selectedChannel by viewModel.selectedChannel.collectAsStateWithLifecycle()
+    val selectedEpg by viewModel.selectedChannelEpg.collectAsStateWithLifecycle()
+    val currentPrograms by viewModel.currentProgramsByChannel.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteChannelIds.collectAsStateWithLifecycle()
+    var showEpgSheet by remember { mutableStateOf(false) }
+    var actionDialogChannel by remember { mutableStateOf<Channel?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.ensureEpgLoaded()
+    }
+
+    CatalogBrowserScaffold(
+        sectionTitle = "Live TV",
+        categories = categories,
+        selectedCategoryId = selectedCategoryId,
+        onSelectCategory = viewModel::selectCategory,
+        onBack = onBack,
+        onOpenSearch = onOpenSearch,
+        onOpenFavorites = onOpenFavorites,
+    ) {
+        if (channels.itemCount == 0) {
+            EmptyState(
+                title = "Nessun canale Live",
+                subtitle = "Sincronizza il profilo o seleziona un'altra categoria.",
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 130.dp),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(
+                    count = channels.itemCount,
+                    key = { idx -> channels.peek(idx)?.id ?: idx },
+                ) { idx ->
+                    val channel = channels[idx] ?: return@items
+                    FocusableCard(
+                        onClick = {
+                            onPlay(
+                                PlaybackRequest(
+                                    profileId = channel.profileId,
+                                    contentType = MediaType.LIVE,
+                                    contentId = channel.id,
+                                    title = channel.name,
+                                    artworkUrl = channel.logoUrl,
+                                    streamUrl = channel.streamUrl,
+                                ),
+                            )
+                        },
+                        onLongClick = {
+                            actionDialogChannel = channel
+                        },
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1.25f)
+                                    .background(Color(0xFF161C26)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AsyncImage(
+                                    model = channel.logoUrl,
+                                    contentDescription = channel.name,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(10.dp),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(2.dp),
+                                ) {
+                                    val iconFocusModifier = if (isTv) {
+                                        Modifier.focusProperties { canFocus = false }
+                                    } else {
+                                        Modifier
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.selectChannelForEpg(channel)
+                                            showEpgSheet = true
+                                        },
+                                        modifier = iconFocusModifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Info,
+                                            contentDescription = "EPG",
+                                            tint = Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    val isFavorite = channel.id in favoriteIds
+                                    IconButton(
+                                        onClick = { viewModel.toggleFavorite(channel) },
+                                        modifier = iconFocusModifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = "Preferito",
+                                            tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            val currentProg = channel.epgChannelId?.let { currentPrograms[it] }
+                            val nowMs = System.currentTimeMillis()
+                            val progProgress = currentProg?.progressFraction(nowMs) ?: 0f
+                            if (progProgress > 0f) {
+                                LinearProgressIndicator(
+                                    progress = { progProgress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.dp),
+                                    color = Color(0xFF1ED99A),
+                                    trackColor = Color.White.copy(alpha = 0.15f),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFF0E131B))
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = channel.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = currentProg?.title ?: "Live • Nessuna info EPG",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (currentProg != null) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.45f),
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .basicMarquee(),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val targetChannel = actionDialogChannel
+    if (targetChannel != null) {
+        val isFav = targetChannel.id in favoriteIds
+        var seenFreshKeyDown by remember(targetChannel.id) { mutableStateOf(false) }
+
+        Dialog(onDismissRequest = { actionDialogChannel = null }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = IptvSurface,
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .onPreviewKeyEvent { event ->
+                        val isSelectKey = event.key == Key.DirectionCenter ||
+                            event.key == Key.Enter ||
+                            event.key == Key.NumPadEnter
+                        if (!isSelectKey) return@onPreviewKeyEvent false
+
+                        when (event.type) {
+                            KeyEventType.KeyDown -> {
+                                if (!seenFreshKeyDown && event.nativeKeyEvent.repeatCount == 0 && !event.nativeKeyEvent.isLongPress) {
+                                    seenFreshKeyDown = true
+                                    false
+                                } else if (!seenFreshKeyDown) {
+                                    // Swallow ongoing key-repeat events from the long-press that opened this dialog.
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+
+                            KeyEventType.KeyUp -> {
+                                if (!seenFreshKeyDown) {
+                                    // Swallow the KeyUp from releasing the long-press that opened this dialog.
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+
+                            else -> false
+                        }
+                    },
+            ) {
+                Column(
+                    modifier = Modifier.padding(LocalSpacing.current.lg),
+                    verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+                ) {
+                    Text(
+                        text = targetChannel.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "Scegli un'azione per questo canale:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FocusableCard(
+                        onClick = {
+                            viewModel.toggleFavorite(targetChannel)
+                            actionDialogChannel = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+                        ) {
+                            Icon(
+                                imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (isFav) Color(0xFFE83A5F) else Color.White,
+                            )
+                            Text(
+                                text = if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    FocusableCard(
+                        onClick = {
+                            viewModel.selectChannelForEpg(targetChannel)
+                            actionDialogChannel = null
+                            showEpgSheet = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = "Leggi guida EPG",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    FocusableCard(
+                        onClick = { actionDialogChannel = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = "Chiudi",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEpgSheet && selectedChannel != null) {
+        ModalBottomSheet(onDismissRequest = { showEpgSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(LocalSpacing.current.md),
+                verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+            ) {
+                Text(
+                    text = "EPG • ${selectedChannel?.name.orEmpty()}",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (selectedEpg.isEmpty()) {
+                    Text(
+                        text = "Nessuna programmazione EPG disponibile per questo canale.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    selectedEpg.take(8).forEach { prog ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs)} • ${prog.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            prog.description?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(LocalSpacing.current.lg))
+            }
+        }
+    }
+}
