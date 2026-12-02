@@ -46,12 +46,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -81,7 +83,7 @@ fun VodScreen(
     val vods = viewModel.vodsPaged.collectAsLazyPagingItems()
 
     CatalogBrowserScaffold(
-        sectionTitle = "Film (VOD)",
+        sectionTitle = stringResource(R.string.vod_title),
         categories = categories,
         selectedCategoryId = selectedCategoryId,
         onSelectCategory = viewModel::selectCategory,
@@ -95,8 +97,8 @@ fun VodScreen(
         if (isFavoritesSelected) {
             if (favoriteVods.isEmpty()) {
                 EmptyState(
-                    title = "Nessun film preferito",
-                    subtitle = "Aggiungi film ai preferiti per ritrovarli qui.",
+                    title = stringResource(R.string.vod_empty_favorites_title),
+                    subtitle = stringResource(R.string.vod_empty_favorites_subtitle),
                 )
             } else {
                 LazyVerticalGrid(
@@ -137,7 +139,7 @@ fun VodScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Favorite,
-                                            contentDescription = "Rimuovi dai preferiti",
+                                            contentDescription = stringResource(R.string.vod_remove_favorite_cd),
                                             tint = Color(0xFFE83A5F),
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -158,8 +160,8 @@ fun VodScreen(
         } else if (isContinueSelected) {
             if (continueWatching.isEmpty()) {
                 EmptyState(
-                    title = "Nessun film iniziato",
-                    subtitle = "I film che inizi a guardare appariranno qui.",
+                    title = stringResource(R.string.vod_empty_continue_title),
+                    subtitle = stringResource(R.string.vod_empty_continue_subtitle),
                 )
             } else {
                 LazyVerticalGrid(
@@ -213,8 +215,8 @@ fun VodScreen(
             }
         } else if (vods.itemCount == 0) {
             EmptyState(
-                title = "Nessun Film (VOD)",
-                subtitle = "Sincronizza il profilo o seleziona un'altra categoria.",
+                title = stringResource(R.string.vod_empty_title),
+                subtitle = stringResource(R.string.vod_empty_subtitle),
             )
         } else {
             LazyVerticalGrid(
@@ -260,7 +262,7 @@ fun VodScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                                        contentDescription = if (isFavorite) stringResource(R.string.vod_remove_favorite_cd) else stringResource(R.string.vod_add_favorite_cd),
                                         tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.85f),
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -298,16 +300,16 @@ fun VodDetailScreen(
     }
 
     if (isLoading && item == null) {
-        LoadingState(message = "Caricamento dettagli film...")
+        LoadingState(message = stringResource(R.string.vod_detail_loading))
         return
     }
 
     val vod = item
     if (vod == null) {
         EmptyState(
-            title = "Film non trovato",
-            subtitle = "Impossibile caricare i dettagli.",
-            actionLabel = "Indietro",
+            title = stringResource(R.string.vod_detail_not_found_title),
+            subtitle = stringResource(R.string.vod_detail_not_found_subtitle),
+            actionLabel = stringResource(R.string.action_back),
             onAction = onBack,
         )
         return
@@ -325,7 +327,7 @@ fun VodDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
             }
             Text(
                 text = vod.name,
@@ -351,11 +353,11 @@ fun VodDetailScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.xs),
             ) {
-                vod.genre?.let { Text("Genere: $it", style = MaterialTheme.typography.bodyMedium) }
-                vod.releaseDate?.let { Text("Anno: $it", style = MaterialTheme.typography.bodyMedium) }
-                vod.duration?.let { Text("Durata: $it", style = MaterialTheme.typography.bodyMedium) }
-                vod.rating?.let { Text("Valutazione: $it", style = MaterialTheme.typography.bodyMedium) }
-                vod.director?.let { Text("Regia: $it", style = MaterialTheme.typography.bodySmall) }
+                vod.genre?.let { Text(stringResource(R.string.vod_detail_genre, it), style = MaterialTheme.typography.bodyMedium) }
+                vod.releaseDate?.let { Text(stringResource(R.string.vod_detail_year, it), style = MaterialTheme.typography.bodyMedium) }
+                vod.duration?.let { Text(stringResource(R.string.vod_detail_duration, it), style = MaterialTheme.typography.bodyMedium) }
+                vod.rating?.let { Text(stringResource(R.string.vod_detail_rating, it), style = MaterialTheme.typography.bodyMedium) }
+                vod.director?.let { Text(stringResource(R.string.vod_detail_director, it), style = MaterialTheme.typography.bodySmall) }
 
                 Spacer(modifier = Modifier.height(LocalSpacing.current.sm))
 
@@ -380,12 +382,12 @@ fun VodDetailScreen(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Riproduci")
+                        Text(stringResource(R.string.action_play))
                     }
                     OutlinedButton(onClick = { viewModel.toggleFavorite(vod) }) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "Preferito",
+                            contentDescription = stringResource(R.string.live_favorite_cd),
                         )
                     }
                 }
@@ -393,11 +395,11 @@ fun VodDetailScreen(
         }
 
         vod.plot?.let {
-            Text("Trama", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.vod_detail_plot), style = MaterialTheme.typography.titleMedium)
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
         vod.cast?.let {
-            Text("Cast", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.vod_detail_cast), style = MaterialTheme.typography.titleMedium)
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

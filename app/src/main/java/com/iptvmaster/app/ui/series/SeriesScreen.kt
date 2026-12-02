@@ -44,12 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -79,7 +81,7 @@ fun SeriesScreen(
     val series = viewModel.seriesPaged.collectAsLazyPagingItems()
 
     CatalogBrowserScaffold(
-        sectionTitle = "Serie TV",
+        sectionTitle = stringResource(R.string.series_title),
         categories = categories,
         selectedCategoryId = selectedCategoryId,
         onSelectCategory = viewModel::selectCategory,
@@ -93,8 +95,8 @@ fun SeriesScreen(
         if (isFavoritesSelected) {
             if (favoriteSeries.isEmpty()) {
                 EmptyState(
-                    title = "Nessuna serie TV preferita",
-                    subtitle = "Aggiungi serie TV ai preferiti per ritrovarle qui.",
+                    title = stringResource(R.string.series_empty_favorites_title),
+                    subtitle = stringResource(R.string.series_empty_favorites_subtitle),
                 )
             } else {
                 LazyVerticalGrid(
@@ -135,7 +137,7 @@ fun SeriesScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Favorite,
-                                            contentDescription = "Rimuovi dai preferiti",
+                                            contentDescription = stringResource(R.string.vod_remove_favorite_cd),
                                             tint = Color(0xFFE83A5F),
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -156,8 +158,8 @@ fun SeriesScreen(
         } else if (isContinueSelected) {
             if (continueWatching.isEmpty()) {
                 EmptyState(
-                    title = "Nessuna serie iniziata",
-                    subtitle = "Gli episodi delle serie TV che inizi a guardare appariranno qui.",
+                    title = stringResource(R.string.series_empty_continue_title),
+                    subtitle = stringResource(R.string.series_empty_continue_subtitle),
                 )
             } else {
                 LazyVerticalGrid(
@@ -222,8 +224,8 @@ fun SeriesScreen(
             }
         } else if (series.itemCount == 0) {
             EmptyState(
-                title = "Nessuna Serie TV",
-                subtitle = "Sincronizza il profilo o seleziona un'altra categoria.",
+                title = stringResource(R.string.series_empty_title),
+                subtitle = stringResource(R.string.series_empty_subtitle),
             )
         } else {
             LazyVerticalGrid(
@@ -269,7 +271,7 @@ fun SeriesScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                                        contentDescription = if (isFavorite) stringResource(R.string.vod_remove_favorite_cd) else stringResource(R.string.vod_add_favorite_cd),
                                         tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.85f),
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -309,16 +311,16 @@ fun SeriesDetailScreen(
     }
 
     if (isLoading && series == null) {
-        LoadingState(message = "Caricamento stagioni ed episodi...")
+        LoadingState(message = stringResource(R.string.series_detail_loading))
         return
     }
 
     val currentSeries = series
     if (currentSeries == null) {
         EmptyState(
-            title = "Serie non trovata",
-            subtitle = "Impossibile caricare i dettagli.",
-            actionLabel = "Indietro",
+            title = stringResource(R.string.series_detail_not_found_title),
+            subtitle = stringResource(R.string.series_detail_not_found_subtitle),
+            actionLabel = stringResource(R.string.action_back),
             onAction = onBack,
         )
         return
@@ -348,7 +350,7 @@ fun SeriesDetailScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                     Text(
                         text = currentSeries.name,
@@ -360,7 +362,7 @@ fun SeriesDetailScreen(
                 OutlinedButton(onClick = { viewModel.toggleFavorite(currentSeries) }) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Preferito",
+                        contentDescription = stringResource(R.string.live_favorite_cd),
                     )
                 }
             }
@@ -377,8 +379,8 @@ fun SeriesDetailScreen(
                         .aspectRatio(2f / 3f),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.xs)) {
-                    currentSeries.genre?.let { Text("Genere: $it", style = MaterialTheme.typography.bodyMedium) }
-                    currentSeries.rating?.let { Text("Valutazione: $it", style = MaterialTheme.typography.bodyMedium) }
+                    currentSeries.genre?.let { Text(stringResource(R.string.vod_detail_genre, it), style = MaterialTheme.typography.bodyMedium) }
+                    currentSeries.rating?.let { Text(stringResource(R.string.vod_detail_rating, it), style = MaterialTheme.typography.bodyMedium) }
                     currentSeries.plot?.let {
                         Text(
                             text = it,
@@ -398,7 +400,7 @@ fun SeriesDetailScreen(
                         FilterChip(
                             selected = selectedSeason == season,
                             onClick = { viewModel.selectSeason(season) },
-                            label = { Text("Stagione $season") },
+                            label = { Text(stringResource(R.string.series_detail_season, season)) },
                         )
                     }
                 }
@@ -436,7 +438,7 @@ fun SeriesDetailScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Episodio ${ep.episodeNumber}: ${ep.title}",
+                            text = stringResource(R.string.series_detail_episode, ep.episodeNumber, ep.title),
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -449,7 +451,7 @@ fun SeriesDetailScreen(
                             )
                         }
                     }
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Riproduci episodio")
+                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.series_detail_play_episode_cd))
                 }
             }
         }

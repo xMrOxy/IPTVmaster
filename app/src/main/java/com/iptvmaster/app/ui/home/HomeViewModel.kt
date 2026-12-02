@@ -2,6 +2,8 @@ package com.iptvmaster.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.network.SpeedTestRunner
 import com.iptvmaster.app.core.network.SpeedTestState
 import com.iptvmaster.app.domain.model.Channel
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,7 +37,18 @@ class HomeViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val userLibraryRepository: UserLibraryRepository,
     private val speedTestRunner: SpeedTestRunner,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
+
+    val appLanguage: StateFlow<AppLanguage> = userPreferencesDataStore.appLanguage
+        .map { AppLanguage.fromCode(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppLanguage.SYSTEM)
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            userPreferencesDataStore.setAppLanguage(language.code)
+        }
+    }
 
     private val _speedTestState = MutableStateFlow<SpeedTestState>(SpeedTestState.Idle)
     val speedTestState: StateFlow<SpeedTestState> = _speedTestState.asStateFlow()
@@ -88,7 +102,7 @@ class HomeViewModel @Inject constructor(
         speedTestJob = viewModelScope.launch {
             speedTestRunner.runSpeedTest(serverUrl)
                 .catch { e ->
-                    _speedTestState.value = SpeedTestState.Error(e.message ?: "Errore speedtest")
+                    _speedTestState.value = SpeedTestState.Error(e.message ?: "Speed test error")
                 }
                 .collect { state ->
                     _speedTestState.value = state

@@ -1,0 +1,190 @@
+<resources>
+    <string name="app_name">IPTVmaster</string>
+
+    <!-- Comuni & Stati -->
+    <string name="loading_default">Caricamento…</string>
+    <string name="error_generic">Si è verificato un errore</string>
+    <string name="action_retry">Riprova</string>
+    <string name="action_back">Indietro</string>
+    <string name="action_close">Chiudi</string>
+    <string name="action_cancel">Annulla</string>
+    <string name="action_delete">Elimina</string>
+    <string name="action_play">Riproduci</string>
+    <string name="action_pause">Pausa</string>
+    <string name="empty_default_title">Nessun contenuto</string>
+    <string name="cd_navigate_back">Torna indietro</string>
+    <string name="cd_error_icon">Errore</string>
+    <string name="cd_empty_icon">Vuoto</string>
+
+    <!-- Login -->
+    <string name="login_tagline">Open Source IPTV Player (Xtream Codes &amp; M3U)</string>
+    <string name="login_tagline_tv">• Open Source IPTV Player (Xtream Codes &amp; M3U)</string>
+    <string name="login_add_profile">Aggiungi nuovo profilo</string>
+    <string name="login_type_xtream">Xtream Codes API</string>
+    <string name="login_type_m3u">Playlist M3U / M3U8</string>
+    <string name="login_profile_name_label">Nome profilo (es. Casa, TV)</string>
+    <string name="login_server_url_label">Server URL (es. https://example.com)</string>
+    <string name="login_username_label">Username</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_m3u_url_label">URL Playlist M3U / M3U8</string>
+    <string name="login_xmltv_url_label">URL EPG XMLTV (opzionale)</string>
+    <string name="login_sync_in_progress">Connessione e sincronizzazione in corso…</string>
+    <string name="login_button_syncing">Sincronizzazione…</string>
+    <string name="login_button_submit">Accedi e Sincronizza</string>
+    <string name="login_saved_profiles">Profili salvati</string>
+    <string name="login_delete_profile_cd">Elimina profilo %1$s</string>
+    <string name="login_delete_profile_title">Elimina profilo</string>
+    <string name="login_delete_profile_message">Vuoi eliminare il profilo \"%1$s\"? Tutti i dati sincronizzati verranno rimossi.</string>
+
+    <!-- Home -->
+    <string name="home_no_profile_title">Nessun profilo attivo</string>
+    <string name="home_no_profile_subtitle">Configura o seleziona un profilo Xtream Codes o M3U per iniziare.</string>
+    <string name="home_go_to_login">Vai al Login</string>
+    <string name="home_updated_label">Aggiornato: %1$s</string>
+    <string name="home_updated_never">Mai</string>
+    <string name="home_updated_just_now">Adesso</string>
+    <string name="home_updated_minutes_ago">%1$dm fa</string>
+    <string name="home_updated_hours_ago">%1$dh fa</string>
+    <string name="home_updated_days_ago">%1$dg fa</string>
+    <string name="home_search">Ricerca</string>
+    <string name="home_refresh_catalog">Aggiorna catalogo</string>
+    <string name="home_settings">Impostazioni</string>
+    <string name="home_sync_error">Errore sincronizzazione: %1$s</string>
+    <string name="home_section_live">LIVE TV</string>
+    <string name="home_section_movies">FILM</string>
+    <string name="home_section_series">SERIE TV</string>
+    <string name="home_expiration_label">Scadenza: %1$s</string>
+    <string name="home_expiration_unlimited">Illimitato</string>
+    <string name="home_profile_label">Profilo: %1$s</string>
+    <string name="home_profile_updated_label">Profilo: %1$s • Aggiornato: %2$s</string>
+
+    <!-- Catalog Browser Scaffold -->
+    <string name="catalog_categories">CATEGORIE</string>
+    <string name="catalog_favorites">PREFERITI</string>
+    <string name="catalog_favorites_chip">Preferiti</string>
+    <string name="catalog_continue_watching">CONTINUA A GUARDARE</string>
+    <string name="catalog_continue_watching_chip">Continua a guardare</string>
+    <string name="catalog_all">TUTTI</string>
+    <string name="catalog_all_chip">Tutti</string>
+    <string name="catalog_selected_favorites">Preferiti</string>
+    <string name="catalog_selected_continue">Continua a guardare</string>
+    <string name="catalog_selected_all">Tutti</string>
+
+    <!-- Live TV & EPG -->
+    <string name="live_title">Live TV</string>
+    <string name="live_empty_favorites_title">Nessun canale preferito</string>
+    <string name="live_empty_favorites_subtitle">Aggiungi canali Live TV ai preferiti per ritrovarli qui.</string>
+    <string name="live_empty_title">Nessun canale Live</string>
+    <string name="live_empty_subtitle">Sincronizza il profilo o seleziona un\'altra categoria.</string>
+    <string name="live_epg_cd">EPG</string>
+    <string name="live_favorite_cd">Preferito</string>
+    <string name="live_no_epg_info">Live • Nessuna info EPG</string>
+    <string name="live_action_watch">Guarda canale</string>
+    <string name="live_action_add_favorite">Aggiungi ai preferiti</string>
+    <string name="live_action_remove_favorite">Rimuovi dai preferiti</string>
+    <string name="live_action_epg">Vedi guida EPG</string>
+    <string name="live_epg_sheet_empty">Nessun programma EPG disponibile per questo canale.</string>
+    <string name="epg_guide_title">Guida TV (EPG)</string>
+    <string name="epg_syncing">Aggiornamento…</string>
+    <string name="epg_sync_xmltv">Aggiorna XMLTV</string>
+    <string name="epg_empty_subtitle">Sincronizza una playlist per visualizzare la guida TV.</string>
+    <string name="epg_no_data">Nessun dato EPG • Premi Aggiorna XMLTV o seleziona il canale</string>
+
+    <!-- Film (VOD) -->
+    <string name="vod_title">Film (VOD)</string>
+    <string name="vod_empty_favorites_title">Nessun film preferito</string>
+    <string name="vod_empty_favorites_subtitle">Aggiungi film ai preferiti per ritrovarli qui.</string>
+    <string name="vod_empty_continue_title">Nessun film iniziato</string>
+    <string name="vod_empty_continue_subtitle">I film che inizi a guardare appariranno qui.</string>
+    <string name="vod_empty_title">Nessun Film (VOD)</string>
+    <string name="vod_empty_subtitle">Sincronizza il profilo o seleziona un\'altra categoria.</string>
+    <string name="vod_remove_favorite_cd">Rimuovi dai preferiti</string>
+    <string name="vod_add_favorite_cd">Aggiungi ai preferiti</string>
+    <string name="vod_detail_loading">Caricamento dettagli film…</string>
+    <string name="vod_detail_not_found_title">Film non trovato</string>
+    <string name="vod_detail_not_found_subtitle">Impossibile caricare i dettagli.</string>
+    <string name="vod_detail_genre">Genere: %1$s</string>
+    <string name="vod_detail_year">Anno: %1$s</string>
+    <string name="vod_detail_duration">Durata: %1$s</string>
+    <string name="vod_detail_rating">Valutazione: %1$s</string>
+    <string name="vod_detail_director">Regia: %1$s</string>
+    <string name="vod_detail_plot">Trama</string>
+    <string name="vod_detail_cast">Cast</string>
+
+    <!-- Serie TV -->
+    <string name="series_title">Serie TV</string>
+    <string name="series_empty_favorites_title">Nessuna serie TV preferita</string>
+    <string name="series_empty_favorites_subtitle">Aggiungi serie TV ai preferiti per ritrovarle qui.</string>
+    <string name="series_empty_continue_title">Nessuna serie iniziata</string>
+    <string name="series_empty_continue_subtitle">Gli episodi delle serie TV che inizi a guardare appariranno qui.</string>
+    <string name="series_empty_title">Nessuna Serie TV</string>
+    <string name="series_empty_subtitle">Sincronizza il profilo o seleziona un\'altra categoria.</string>
+    <string name="series_detail_loading">Caricamento stagioni ed episodi…</string>
+    <string name="series_detail_not_found_title">Serie non trovata</string>
+    <string name="series_detail_not_found_subtitle">Impossibile caricare i dettagli.</string>
+    <string name="series_detail_season">Stagione %1$d</string>
+    <string name="series_detail_episode">Episodio %1$d: %2$s</string>
+    <string name="series_detail_play_episode_cd">Riproduci episodio</string>
+
+    <!-- Ricerca -->
+    <string name="search_placeholder">Cerca canali, film o serie TV…</string>
+    <string name="search_clear_cd">Pulisci</string>
+    <string name="search_idle_title">Ricerca rapida</string>
+    <string name="search_idle_subtitle">Inserisci almeno 2 caratteri per cercare nel catalogo.</string>
+    <string name="search_empty_title">Nessun risultato</string>
+    <string name="search_empty_subtitle">Nessun contenuto trovato per \"%1$s\".</string>
+    <string name="search_section_live">Canali Live (%1$d)</string>
+    <string name="search_section_vod">Film (%1$d)</string>
+    <string name="search_section_series">Serie TV (%1$d)</string>
+    <string name="search_type_live">Live TV</string>
+    <string name="search_type_vod">Film (VOD)</string>
+    <string name="search_type_series">Serie TV</string>
+
+    <!-- Impostazioni -->
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_speedtest_title">Speedtest</string>
+    <string name="settings_speedtest_subtitle">Verifica velocità di download, latenza e qualità della connessione.</string>
+    <string name="settings_speedtest_action">Avvia test</string>
+    <string name="settings_sync_title">Aggiorna catalogo</string>
+    <string name="settings_sync_subtitle">Sincronizza canali Live, Film, Serie TV e guida EPG.</string>
+    <string name="settings_sync_error_subtitle">Ultimo tentativo fallito. Premi per riprovare.</string>
+    <string name="settings_sync_action">Sincronizza ora</string>
+    <string name="settings_sync_action_running">In corso…</string>
+    <string name="settings_profile_title">Cambia profilo</string>
+    <string name="settings_profile_none">Nessun profilo</string>
+    <string name="settings_profile_subtitle">Profilo attivo: %1$s. Gestisci o aggiungi liste IPTV.</string>
+    <string name="settings_profile_action">Gestisci profili</string>
+    <string name="settings_language_title">Lingua</string>
+    <string name="settings_language_subtitle">Lingua attuale: %1$s</string>
+    <string name="settings_language_action">Cambia lingua</string>
+    <string name="settings_language_dialog_title">Seleziona lingua</string>
+    <string name="settings_language_system">Sistema (%1$s)</string>
+
+    <!-- Speedtest -->
+    <string name="speedtest_title">SPEEDTEST</string>
+    <string name="speedtest_idle_hint">Premi VAI per iniziare</string>
+    <string name="speedtest_error">Errore: %1$s</string>
+    <string name="speedtest_go">VAI</string>
+    <string name="speedtest_repeat">RIPETI</string>
+    <string name="speedtest_peak_dl">Picco DL</string>
+    <string name="speedtest_data_dl_ul">Dati DL/UL</string>
+    <string name="speedtest_quality_4k">Ottima per 4K UHD</string>
+    <string name="speedtest_quality_fhd">Buona per Full HD (1080p)</string>
+    <string name="speedtest_quality_hd">Sufficiente per HD / SD</string>
+    <string name="speedtest_quality_slow">Connessione lenta (possibile buffering)</string>
+
+    <!-- Player -->
+    <string name="player_error_title">Errore riproduzione</string>
+    <string name="player_go_back">Torna indietro</string>
+    <string name="player_pip_cd">Picture in Picture</string>
+    <string name="player_audio_cd">Tracce Audio</string>
+    <string name="player_subtitles_cd">Sottotitoli</string>
+    <string name="player_return_live">Torna Live</string>
+    <string name="player_audio_dialog_title">Audio e Amplificazione</string>
+    <string name="player_audio_boost_label">Amplificazione volume (Boost)</string>
+    <string name="player_audio_boost_off">Off</string>
+    <string name="player_audio_track_label">Traccia audio</string>
+    <string name="player_audio_track_default">Traccia predefinita attiva.</string>
+    <string name="player_subtitles_dialog_title">Seleziona sottotitoli</string>
+    <string name="player_subtitles_off">Disattivati</string>
+</resources>

@@ -68,7 +68,7 @@ class SpeedTestRunner @Inject constructor(
 
         send(
             SpeedTestState.Running(
-                phase = "Connessione a $pingHost...",
+                phase = "Connecting to $pingHost...",
                 progress = 0.05f,
                 pingServerHost = pingHost,
             ),
@@ -204,7 +204,7 @@ class SpeedTestRunner @Inject constructor(
                 val fraction = ((nowNs - startNs).toFloat() / (DOWNLOAD_DURATION_MS * 1_000_000f)).coerceIn(0f, 1f)
                 scope.trySend(
                     SpeedTestState.Running(
-                        phase = "Download da $CDN_HOST...",
+                        phase = "Downloading from $CDN_HOST...",
                         progress = 0.20f + fraction * 0.40f,
                         pingServerHost = pingHost,
                         pingMs = pingStats.avgMs,
@@ -315,7 +315,7 @@ class SpeedTestRunner @Inject constructor(
                 val fraction = ((nowNs - startNs).toFloat() / (UPLOAD_DURATION_MS * 1_000_000f)).coerceIn(0f, 1f)
                 scope.trySend(
                     SpeedTestState.Running(
-                        phase = "Upload verso $CDN_HOST...",
+                        phase = "Uploading to $CDN_HOST...",
                         progress = 0.60f + fraction * 0.40f,
                         pingServerHost = pingHost,
                         pingMs = pingStats.avgMs,

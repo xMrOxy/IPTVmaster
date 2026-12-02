@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -44,7 +47,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTv
+import com.iptvmaster.app.core.common.systemDefaultLocale
+import com.iptvmaster.app.core.common.withAppLocale
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.repository.ProfileRepository
 import com.iptvmaster.app.ui.home.HomeScreen
@@ -72,10 +80,15 @@ import kotlinx.coroutines.flow.stateIn
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
     profileRepository: ProfileRepository,
+    userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
     val hasActiveProfile: StateFlow<Boolean?> = profileRepository.observeActiveProfile()
         .map { it != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val appLanguage: StateFlow<AppLanguage> = userPreferencesDataStore.appLanguage
+        .map { AppLanguage.fromCode(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppLanguage.SYSTEM)
 }
 
 @Composable
@@ -83,6 +96,14 @@ fun IptvAppShell(
     appShellViewModel: AppShellViewModel = hiltViewModel(),
 ) {
     val hasActiveProfile by appShellViewModel.hasActiveProfile.collectAsStateWithLifecycle()
+    val appLanguage by appShellViewModel.appLanguage.collectAsStateWithLifecycle()
+    val baseContext = LocalContext.current
+    val systemLocale = remember(baseContext) { baseContext.systemDefaultLocale() }
+    val targetLocale = remember(appLanguage, systemLocale) { appLanguage.resolveLocale(systemLocale) }
+    val (localizedContext, localizedConfig) = remember(baseContext, targetLocale) {
+        baseContext.withAppLocale(targetLocale)
+    }
+
     var minSplashElapsed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -92,7 +113,12 @@ fun IptvAppShell(
 
     val showSplash = !minSplashElapsed || hasActiveProfile == null
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedConfig,
+        LocalAppLocale provides targetLocale,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         val resolvedStart = when (hasActiveProfile) {
             null -> null
             true -> Route.Home.route
@@ -120,6 +146,7 @@ fun IptvAppShell(
             exit = fadeOut(animationSpec = tween(durationMillis = 400)),
         ) {
             SplashOverlay()
+        }
         }
     }
 }
