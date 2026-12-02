@@ -12,7 +12,7 @@ sealed class Route(val route: String) {
     data object Series : Route("series")
     data object Epg : Route("epg")
     data object Search : Route("search")
-    data object Favorites : Route("favorites")
+    data object Settings : Route("settings")
     data object SpeedTest : Route("speedtest")
 
     data object VodDetail : Route("vod_detail/{vodId}") {
@@ -52,7 +52,6 @@ enum class TopLevelDestination(
     SERIES(Route.Series.route, "Serie TV"),
     EPG(Route.Epg.route, "Guida EPG"),
     SEARCH(Route.Search.route, "Cerca"),
-    FAVORITES(Route.Favorites.route, "Preferiti"),
 }
 
 fun parseMediaType(raw: String?): MediaType =

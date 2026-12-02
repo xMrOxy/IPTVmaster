@@ -7,6 +7,7 @@ import androidx.paging.cachedIn
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.domain.model.Category
 import com.iptvmaster.app.domain.model.Episode
+import com.iptvmaster.app.domain.model.FavoriteItem
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.SeriesItem
 import com.iptvmaster.app.domain.model.WatchHistoryItem
@@ -44,6 +45,9 @@ class SeriesViewModel @Inject constructor(
 
     private val _isContinueWatchingSelected = MutableStateFlow(false)
     val isContinueWatchingSelected: StateFlow<Boolean> = _isContinueWatchingSelected.asStateFlow()
+
+    private val _isFavoritesSelected = MutableStateFlow(false)
+    val isFavoritesSelected: StateFlow<Boolean> = _isFavoritesSelected.asStateFlow()
 
     val continueWatchingSeries: StateFlow<List<WatchHistoryItem>> = activeProfile
         .flatMapLatest { profile ->
@@ -92,21 +96,31 @@ class SeriesViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val favoriteSeriesIds: StateFlow<Set<Long>> = activeProfile
+    val favoriteSeries: StateFlow<List<FavoriteItem>> = activeProfile
         .flatMapLatest { profile ->
-            if (profile == null) flowOf(emptySet())
+            if (profile == null) flowOf(emptyList())
             else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.SERIES)
-                .map { list -> list.map { it.contentId }.toSet() }
         }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val favoriteSeriesIds: StateFlow<Set<Long>> = favoriteSeries
+        .map { list -> list.map { it.contentId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     fun selectCategory(categoryId: String?) {
+        _isFavoritesSelected.value = false
         _isContinueWatchingSelected.value = false
         _selectedCategoryId.value = categoryId
     }
 
     fun selectContinueWatching() {
+        _isFavoritesSelected.value = false
         _isContinueWatchingSelected.value = true
+    }
+
+    fun selectFavorites() {
+        _isContinueWatchingSelected.value = false
+        _isFavoritesSelected.value = true
     }
 
     fun selectSeason(seasonNumber: Int) {
@@ -143,6 +157,18 @@ class SeriesViewModel @Inject constructor(
                 contentId = series.id,
                 title = series.name,
                 artworkUrl = series.coverUrl,
+            )
+        }
+    }
+
+    fun removeFavorite(item: FavoriteItem) {
+        viewModelScope.launch {
+            userLibraryRepository.toggleFavorite(
+                profileId = item.profileId,
+                type = item.contentType,
+                contentId = item.contentId,
+                title = item.title,
+                artworkUrl = item.artworkUrl,
             )
         }
     }

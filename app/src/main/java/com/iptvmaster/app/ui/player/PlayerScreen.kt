@@ -1,24 +1,36 @@
 package com.iptvmaster.app.ui.player
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
@@ -38,19 +50,29 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,6 +82,10 @@ import androidx.media3.ui.PlayerView
 import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
+import com.iptvmaster.app.ui.theme.IptvFocusBorder
+import com.iptvmaster.app.ui.theme.IptvFocusGlow
+import com.iptvmaster.app.ui.theme.IptvPrimary
+import com.iptvmaster.app.ui.theme.IptvPrimaryContainer
 import com.iptvmaster.app.ui.theme.LocalSpacing
 import kotlinx.coroutines.delay
 
@@ -72,64 +98,132 @@ fun PlayerScreen(
 ) {
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
     val isInPipMode by viewModel.isInPipMode.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
     var controlsVisible by remember { mutableStateOf(true) }
     var showAudioDialog by remember { mutableStateOf(false) }
     var showSubtitleDialog by remember { mutableStateOf(false) }
+    var interactionTick by remember { mutableIntStateOf(0) }
+
+    val rootFocusRequester = remember { FocusRequester() }
+    val playPauseFocusRequester = remember { FocusRequester() }
+    val audioButtonFocusRequester = remember { FocusRequester() }
+    val subtitleButtonFocusRequester = remember { FocusRequester() }
+
+    val isLivePaused = request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering
+    val overlayVisible = (controlsVisible || isLivePaused) && !isInPipMode
 
     LaunchedEffect(request) {
         viewModel.startPlayback(request)
     }
 
-    LaunchedEffect(controlsVisible, playerState.isPlaying) {
-        if (controlsVisible && playerState.isPlaying) {
+    // Auto-hide controls after 5s of inactivity when playing and no dialog is open
+    LaunchedEffect(controlsVisible, playerState.isPlaying, showAudioDialog, showSubtitleDialog, interactionTick) {
+        if (controlsVisible && playerState.isPlaying && !showAudioDialog && !showSubtitleDialog) {
             delay(5_000L)
             controlsVisible = false
         }
     }
 
-    DisposableEffect(Unit) {
+    // Move focus to Play/Pause when overlay appears, and back to root when hidden
+    LaunchedEffect(overlayVisible) {
+        if (overlayVisible) {
+            delay(60L)
+            runCatching { playPauseFocusRequester.requestFocus() }
+        } else if (!showAudioDialog && !showSubtitleDialog) {
+            runCatching { rootFocusRequester.requestFocus() }
+        }
+    }
+
+    // Keep screen awake for the entire duration of PlayerScreen (even when paused)
+    DisposableEffect(context) {
+        val activity = context.findActivity()
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             viewModel.saveProgressNow()
         }
     }
 
     BackHandler {
-        viewModel.saveProgressNow()
-        onBack()
+        when {
+            showAudioDialog -> {
+                showAudioDialog = false
+                runCatching { audioButtonFocusRequester.requestFocus() }
+            }
+            showSubtitleDialog -> {
+                showSubtitleDialog = false
+                runCatching { subtitleButtonFocusRequester.requestFocus() }
+            }
+            controlsVisible && !isLivePaused -> {
+                controlsVisible = false
+            }
+            else -> {
+                viewModel.saveProgressNow()
+                onBack()
+            }
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusRequester(rootFocusRequester)
             .focusable()
             .onKeyEvent { keyEvent ->
-                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                    controlsVisible = true
-                    when (keyEvent.nativeKeyEvent.keyCode) {
+                if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) {
+                    return@onKeyEvent false
+                }
+                val keyCode = keyEvent.nativeKeyEvent.keyCode
+                if (!overlayVisible) {
+                    when (keyCode) {
                         KeyEvent.KEYCODE_DPAD_CENTER,
                         KeyEvent.KEYCODE_ENTER,
                         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                         -> {
                             viewModel.togglePlayPause()
+                            controlsVisible = true
+                            interactionTick++
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT,
                         KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
                         -> {
-                            viewModel.seekForward()
+                            if (request.contentType != MediaType.LIVE) {
+                                viewModel.seekForward()
+                            }
+                            controlsVisible = true
+                            interactionTick++
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_MEDIA_REWIND,
                         -> {
-                            viewModel.seekBackward()
+                            if (request.contentType != MediaType.LIVE) {
+                                viewModel.seekBackward()
+                            }
+                            controlsVisible = true
+                            interactionTick++
+                            true
+                        }
+                        KeyEvent.KEYCODE_DPAD_UP,
+                        KeyEvent.KEYCODE_DPAD_DOWN,
+                        -> {
+                            controlsVisible = true
+                            interactionTick++
                             true
                         }
                         else -> false
                     }
                 } else {
-                    false
+                    if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                        viewModel.togglePlayPause()
+                        interactionTick++
+                        true
+                    } else {
+                        false
+                    }
                 }
             }
             .clickable(
@@ -137,12 +231,14 @@ fun PlayerScreen(
                 indication = null,
             ) {
                 controlsVisible = !controlsVisible
+                interactionTick++
             },
     ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
+                    keepScreenOn = true
                     player = viewModel.getExoPlayer()
                 }
             },
@@ -157,24 +253,36 @@ fun PlayerScreen(
         }
 
         playerState.errorMessage?.let { error ->
+            var errorBtnFocused by remember { mutableStateOf(false) }
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.8f))
+                    .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
                     .padding(LocalSpacing.current.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(text = "Errore riproduzione", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Text(text = error, style = MaterialTheme.typography.bodyMedium, color = Color.LightGray)
-                TextButton(onClick = onBack) {
+                TextButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .onFocusChanged { errorBtnFocused = it.isFocused }
+                        .then(
+                            if (errorBtnFocused) {
+                                Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     Text("Torna indietro")
                 }
             }
         }
 
-        val isLivePaused = request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering
         AnimatedVisibility(
-            visible = (controlsVisible || isLivePaused) && !isInPipMode,
+            visible = overlayVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
@@ -183,7 +291,13 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(LocalSpacing.current.md),
+                    .padding(LocalSpacing.current.md)
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                            interactionTick++
+                        }
+                        false
+                    },
             ) {
                 // Top Bar
                 Row(
@@ -194,16 +308,15 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
-                            viewModel.saveProgressNow()
-                            onBack()
-                        }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Indietro",
-                                tint = Color.White,
-                            )
-                        }
+                        PlayerIconButton(
+                            onClick = {
+                                viewModel.saveProgressNow()
+                                onBack()
+                            },
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Indietro",
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(text = request.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
                             request.subtitle?.takeIf { it.isNotBlank() }?.let {
@@ -212,20 +325,24 @@ fun PlayerScreen(
                         }
                     }
 
-                    Row {
-                        IconButton(onClick = viewModel::requestPictureInPicture) {
-                            Icon(
-                                Icons.Default.PictureInPictureAlt,
-                                contentDescription = "Picture in Picture",
-                                tint = Color.White,
-                            )
-                        }
-                        IconButton(onClick = { showAudioDialog = true }) {
-                            Icon(Icons.Default.Audiotrack, contentDescription = "Tracce Audio", tint = Color.White)
-                        }
-                        IconButton(onClick = { showSubtitleDialog = true }) {
-                            Icon(Icons.Default.Subtitles, contentDescription = "Sottotitoli", tint = Color.White)
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PlayerIconButton(
+                            onClick = viewModel::requestPictureInPicture,
+                            icon = Icons.Default.PictureInPictureAlt,
+                            contentDescription = "Picture in Picture",
+                        )
+                        PlayerIconButton(
+                            onClick = { showAudioDialog = true },
+                            icon = Icons.Default.Audiotrack,
+                            contentDescription = "Tracce Audio",
+                            modifier = Modifier.focusRequester(audioButtonFocusRequester),
+                        )
+                        PlayerIconButton(
+                            onClick = { showSubtitleDialog = true },
+                            icon = Icons.Default.Subtitles,
+                            contentDescription = "Sottotitoli",
+                            modifier = Modifier.focusRequester(subtitleButtonFocusRequester),
+                        )
                     }
                 }
 
@@ -236,51 +353,95 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (request.contentType != MediaType.LIVE) {
-                        IconButton(onClick = viewModel::seekBackward) {
-                            Icon(Icons.Default.Replay10, contentDescription = "-10s", tint = Color.White)
-                        }
-                    }
-                    IconButton(onClick = viewModel::togglePlayPause) {
-                        Icon(
-                            imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (playerState.isPlaying) "Pausa" else "Riproduci",
-                            tint = Color.White,
+                        PlayerIconButton(
+                            onClick = viewModel::seekBackward,
+                            icon = Icons.Default.Replay10,
+                            contentDescription = "-10s",
                         )
                     }
+                    PlayerIconButton(
+                        onClick = viewModel::togglePlayPause,
+                        icon = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (playerState.isPlaying) "Pausa" else "Riproduci",
+                        modifier = Modifier.focusRequester(playPauseFocusRequester),
+                    )
                     if (request.contentType != MediaType.LIVE) {
-                        IconButton(onClick = viewModel::seekForward) {
-                            Icon(Icons.Default.Forward10, contentDescription = "+10s", tint = Color.White)
-                        }
+                        PlayerIconButton(
+                            onClick = viewModel::seekForward,
+                            icon = Icons.Default.Forward10,
+                            contentDescription = "+10s",
+                        )
                     }
                 }
 
                 // Bottom Bar: "Torna Live" when Live TV is paused, or Seekbar for VOD / Series
                 if (request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering) {
+                    var liveBtnFocused by remember { mutableStateOf(false) }
                     Button(
                         onClick = viewModel::returnToLive,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE83A5F),
                             contentColor = Color.White,
                         ),
+                        border = if (liveBtnFocused) BorderStroke(2.5.dp, IptvFocusBorder) else null,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp),
+                            .padding(bottom = 12.dp)
+                            .scale(if (liveBtnFocused) 1.06f else 1f)
+                            .onFocusChanged { liveBtnFocused = it.isFocused },
                     ) {
                         Icon(Icons.Default.LiveTv, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Torna Live")
                     }
                 } else if (request.contentType != MediaType.LIVE && playerState.durationMs > 0L) {
+                    var sliderFocused by remember { mutableStateOf(false) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter),
                     ) {
-                        Slider(
-                            value = playerState.currentPositionMs.toFloat(),
-                            onValueChange = { viewModel.seekTo(it.toLong()) },
-                            valueRange = 0f..playerState.durationMs.toFloat().coerceAtLeast(1f),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (sliderFocused) {
+                                        Modifier
+                                            .background(IptvFocusGlow.copy(alpha = 0.18f))
+                                            .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(horizontal = 8.dp)
+                                .onFocusChanged { sliderFocused = it.hasFocus }
+                                .onPreviewKeyEvent { keyEvent ->
+                                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                        when (keyEvent.nativeKeyEvent.keyCode) {
+                                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                viewModel.seekBackward()
+                                                interactionTick++
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                viewModel.seekForward()
+                                                interactionTick++
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                },
+                        ) {
+                            Slider(
+                                value = playerState.currentPositionMs.toFloat(),
+                                onValueChange = { viewModel.seekTo(it.toLong()) },
+                                valueRange = 0f..playerState.durationMs.toFloat().coerceAtLeast(1f),
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -303,95 +464,238 @@ fun PlayerScreen(
     }
 
     if (showAudioDialog) {
-        AlertDialog(
-            onDismissRequest = { showAudioDialog = false },
-            title = { Text("Audio e Amplificazione") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Amplificazione volume (Boost)", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0 to "Off", 6 to "+6 dB", 8 to "+8 dB", 12 to "+12 dB", 16 to "+16 dB").forEach { (db, label) ->
-                            val selected = playerState.audioBoostDb == db
-                            TextButton(
-                                onClick = { viewModel.setAudioBoostDb(db) },
-                            ) {
-                                Text(
-                                    text = if (selected) "[$label]" else label,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                    Text("Traccia audio", style = MaterialTheme.typography.titleSmall)
-                    if (playerState.audioTracks.isEmpty()) {
-                        Text("Traccia predefinita attiva.")
-                    } else {
-                        playerState.audioTracks.forEach { track ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.selectAudioTrack(track)
-                                        showAudioDialog = false
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = track.isSelected, onClick = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(track.label)
-                            }
-                        }
-                    }
-                }
+        AudioSettingsDialog(
+            audioBoostDb = playerState.audioBoostDb,
+            audioTracks = playerState.audioTracks,
+            onSelectBoost = viewModel::setAudioBoostDb,
+            onSelectTrack = { track ->
+                viewModel.selectAudioTrack(track)
+                showAudioDialog = false
+                runCatching { audioButtonFocusRequester.requestFocus() }
             },
-            confirmButton = {
-                TextButton(onClick = { showAudioDialog = false }) { Text("Chiudi") }
+            onDismiss = {
+                showAudioDialog = false
+                runCatching { audioButtonFocusRequester.requestFocus() }
             },
         )
     }
 
     if (showSubtitleDialog) {
-        AlertDialog(
-            onDismissRequest = { showSubtitleDialog = false },
-            title = { Text("Seleziona sottotitoli") },
-            text = {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                viewModel.selectSubtitleTrack(null)
-                                showSubtitleDialog = false
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = playerState.subtitlesDisabled, onClick = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Disattivati")
-                    }
-                    playerState.subtitleTracks.forEach { track ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.selectSubtitleTrack(track)
-                                    showSubtitleDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = track.isSelected, onClick = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(track.label)
-                        }
-                    }
-                }
+        SubtitleSelectionDialog(
+            subtitlesDisabled = playerState.subtitlesDisabled,
+            subtitleTracks = playerState.subtitleTracks,
+            onSelectTrack = { track ->
+                viewModel.selectSubtitleTrack(track)
+                showSubtitleDialog = false
+                runCatching { subtitleButtonFocusRequester.requestFocus() }
             },
-            confirmButton = {
-                TextButton(onClick = { showSubtitleDialog = false }) { Text("Chiudi") }
+            onDismiss = {
+                showSubtitleDialog = false
+                runCatching { subtitleButtonFocusRequester.requestFocus() }
             },
         )
     }
+}
+
+@Composable
+private fun PlayerIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.White,
+) {
+    var focused by remember { mutableStateOf(false) }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .scale(if (focused) 1.15f else 1f)
+            .clip(CircleShape)
+            .then(
+                if (focused) {
+                    Modifier
+                        .background(IptvFocusGlow.copy(alpha = 0.30f), CircleShape)
+                        .border(2.dp, IptvFocusBorder, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
+            .onFocusChanged { focused = it.isFocused },
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+        )
+    }
+}
+
+@kotlin.OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AudioSettingsDialog(
+    audioBoostDb: Int,
+    audioTracks: List<com.iptvmaster.app.core.player.MediaTrackOption>,
+    onSelectBoost: (Int) -> Unit,
+    onSelectTrack: (com.iptvmaster.app.core.player.MediaTrackOption) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val boostFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { boostFocusRequester.requestFocus() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Audio e Amplificazione") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Amplificazione volume (Boost)", style = MaterialTheme.typography.titleSmall)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(0 to "Off", 6 to "+6 dB", 8 to "+8 dB", 12 to "+12 dB", 16 to "+16 dB").forEachIndexed { index, (db, label) ->
+                        val selected = audioBoostDb == db
+                        var focused by remember { mutableStateOf(false) }
+                        Surface(
+                            onClick = { onSelectBoost(db) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) IptvPrimaryContainer else Color.Transparent,
+                            border = BorderStroke(
+                                width = if (focused) 2.dp else 1.dp,
+                                color = if (focused) IptvFocusBorder else if (selected) IptvPrimary else Color.Gray.copy(alpha = 0.4f),
+                            ),
+                            modifier = (if (index == 0) Modifier.focusRequester(boostFocusRequester) else Modifier)
+                                .onFocusChanged { focused = it.isFocused },
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+                Text("Traccia audio", style = MaterialTheme.typography.titleSmall)
+                if (audioTracks.isEmpty()) {
+                    Text("Traccia predefinita attiva.")
+                } else {
+                    audioTracks.forEach { track ->
+                        TrackOptionRow(
+                            label = track.label,
+                            selected = track.isSelected,
+                            onClick = { onSelectTrack(track) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun SubtitleSelectionDialog(
+    subtitlesDisabled: Boolean,
+    subtitleTracks: List<com.iptvmaster.app.core.player.MediaTrackOption>,
+    onSelectTrack: (com.iptvmaster.app.core.player.MediaTrackOption?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstOptionFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { firstOptionFocusRequester.requestFocus() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Seleziona sottotitoli") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TrackOptionRow(
+                    label = "Disattivati",
+                    selected = subtitlesDisabled,
+                    onClick = { onSelectTrack(null) },
+                    modifier = Modifier.focusRequester(firstOptionFocusRequester),
+                )
+                subtitleTracks.forEach { track ->
+                    TrackOptionRow(
+                        label = track.label,
+                        selected = track.isSelected,
+                        onClick = { onSelectTrack(track) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun TrackOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (focused) {
+                    Modifier
+                        .background(IptvFocusGlow.copy(alpha = 0.20f))
+                        .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label)
+    }
+}
+
+@Composable
+private fun DialogCloseButton(onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .then(
+                if (focused) {
+                    Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Text("Chiudi")
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
