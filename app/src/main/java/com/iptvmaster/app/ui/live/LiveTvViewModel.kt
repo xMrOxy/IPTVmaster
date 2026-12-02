@@ -42,6 +42,9 @@ class LiveTvViewModel @Inject constructor(
     private val _selectedCategoryId = MutableStateFlow<String?>(null)
     val selectedCategoryId: StateFlow<String?> = _selectedCategoryId.asStateFlow()
 
+    private val _isFavoritesSelected = MutableStateFlow(false)
+    val isFavoritesSelected: StateFlow<Boolean> = _isFavoritesSelected.asStateFlow()
+
     private val _selectedChannel = MutableStateFlow<Channel?>(null)
     val selectedChannel: StateFlow<Channel?> = _selectedChannel.asStateFlow()
 
@@ -145,8 +148,23 @@ class LiveTvViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    val favoriteChannels: StateFlow<List<Channel>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.LIVE)
+                .map { favs ->
+                    favs.mapNotNull { fav -> catalogRepository.getChannelById(profile.id, fav.contentId) }
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun selectCategory(categoryId: String?) {
+        _isFavoritesSelected.value = false
         _selectedCategoryId.value = categoryId
+    }
+
+    fun selectFavorites() {
+        _isFavoritesSelected.value = true
     }
 
     fun selectChannelForEpg(channel: Channel) {

@@ -175,6 +175,7 @@ fun SearchScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FavoritesScreen(
+    mediaType: MediaType,
     onBack: () -> Unit = {},
     onPlay: (PlaybackRequest) -> Unit,
     onOpenVodDetail: (Long) -> Unit,
@@ -184,8 +185,20 @@ fun FavoritesScreen(
     val isTv = LocalIsTv.current
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val liveFavoritePrograms by viewModel.currentLiveFavoritePrograms.collectAsStateWithLifecycle()
-    var selectedType by remember { mutableStateOf<MediaType?>(null) }
     val scope = rememberCoroutineScope()
+    val displayed = remember(favorites, mediaType) {
+        favorites.filter { it.contentType == mediaType }
+    }
+    val categoryTitle = when (mediaType) {
+        MediaType.LIVE -> "Live TV"
+        MediaType.VOD -> "Film"
+        MediaType.SERIES -> "Serie TV"
+    }
+    val emptySubtitle = when (mediaType) {
+        MediaType.LIVE -> "Aggiungi canali Live TV ai preferiti per ritrovarli qui."
+        MediaType.VOD -> "Aggiungi film ai preferiti per ritrovarli qui."
+        MediaType.SERIES -> "Aggiungi serie TV ai preferiti per ritrovarle qui."
+    }
 
     val openFavorite: (FavoriteItem) -> Unit = { fav ->
         when (fav.contentType) {
@@ -224,55 +237,19 @@ fun FavoritesScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro", tint = Color.White)
             }
-            Text("Preferiti", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            Text(
+                text = "Preferiti • $categoryTitle (${displayed.size})",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+            )
         }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                FilterChip(
-                    selected = selectedType == null,
-                    onClick = { selectedType = null },
-                    label = { Text("Tutti (${favorites.size})") },
-                )
-            }
-            MediaType.entries.forEach { type ->
-                val count = favorites.count { it.contentType == type }
-                val label = when (type) {
-                    MediaType.LIVE -> "Live TV ($count)"
-                    MediaType.VOD -> "Film ($count)"
-                    MediaType.SERIES -> "Serie TV ($count)"
-                }
-                item {
-                    FilterChip(
-                        selected = selectedType == type,
-                        onClick = { selectedType = type },
-                        label = { Text(label) },
-                    )
-                }
-            }
-        }
-
-        val displayed = if (selectedType == null) favorites else favorites.filter { it.contentType == selectedType }
 
         if (displayed.isEmpty()) {
             EmptyState(
-                title = "Nessun preferito",
-                subtitle = "Aggiungi canali, film o serie TV ai preferiti per ritrovarli qui.",
+                title = "Nessun preferito in $categoryTitle",
+                subtitle = emptySubtitle,
             )
         } else {
-            val sections = if (selectedType != null) {
-                listOf(selectedType!! to displayed)
-            } else {
-                listOf(
-                    MediaType.LIVE to displayed.filter { it.contentType == MediaType.LIVE },
-                    MediaType.VOD to displayed.filter { it.contentType == MediaType.VOD },
-                    MediaType.SERIES to displayed.filter { it.contentType == MediaType.SERIES },
-                ).filter { it.second.isNotEmpty() }
-            }
-
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 125.dp),
                 contentPadding = PaddingValues(12.dp),
@@ -280,21 +257,7 @@ fun FavoritesScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                sections.forEach { (type, itemsInSection) ->
-                    val sectionTitle = when (type) {
-                        MediaType.LIVE -> "Live TV (${itemsInSection.size})"
-                        MediaType.VOD -> "Film (${itemsInSection.size})"
-                        MediaType.SERIES -> "Serie TV (${itemsInSection.size})"
-                    }
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "header_${type.name}") {
-                        Text(
-                            text = sectionTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                        )
-                    }
-                    gridItems(itemsInSection, key = { "${it.contentType}_${it.contentId}" }) { fav ->
+                gridItems(displayed, key = { "${it.contentType}_${it.contentId}" }) { fav ->
                         FocusableCard(onClick = { openFavorite(fav) }) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Box(
@@ -374,7 +337,6 @@ fun FavoritesScreen(
             }
         }
     }
-}
 
 @Composable
 private fun SearchResultRow(

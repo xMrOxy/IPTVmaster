@@ -76,6 +76,7 @@ class IptvPlayerController @Inject constructor(
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             .apply {
                 volume = 1.0f

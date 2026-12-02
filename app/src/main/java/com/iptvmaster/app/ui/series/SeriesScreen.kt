@@ -64,7 +64,6 @@ import kotlinx.coroutines.launch
 fun SeriesScreen(
     onBack: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
-    onOpenFavorites: () -> Unit = {},
     onPlay: (PlaybackRequest) -> Unit = {},
     onOpenDetail: (Long) -> Unit,
     viewModel: SeriesViewModel = hiltViewModel(),
@@ -73,7 +72,9 @@ fun SeriesScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
     val isContinueSelected by viewModel.isContinueWatchingSelected.collectAsStateWithLifecycle()
+    val isFavoritesSelected by viewModel.isFavoritesSelected.collectAsStateWithLifecycle()
     val continueWatching by viewModel.continueWatchingSeries.collectAsStateWithLifecycle()
+    val favoriteSeries by viewModel.favoriteSeries.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteSeriesIds.collectAsStateWithLifecycle()
     val series = viewModel.seriesPaged.collectAsLazyPagingItems()
 
@@ -84,11 +85,75 @@ fun SeriesScreen(
         onSelectCategory = viewModel::selectCategory,
         onBack = onBack,
         onOpenSearch = onOpenSearch,
-        onOpenFavorites = onOpenFavorites,
+        isFavoritesSelected = isFavoritesSelected,
+        onSelectFavorites = viewModel::selectFavorites,
         isContinueWatchingSelected = isContinueSelected,
         onSelectContinueWatching = viewModel::selectContinueWatching,
     ) {
-        if (isContinueSelected) {
+        if (isFavoritesSelected) {
+            if (favoriteSeries.isEmpty()) {
+                EmptyState(
+                    title = "Nessuna serie TV preferita",
+                    subtitle = "Aggiungi serie TV ai preferiti per ritrovarle qui.",
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    gridItems(favoriteSeries, key = { it.contentId }) { fav ->
+                        FocusableCard(
+                            onClick = { onOpenDetail(fav.contentId) },
+                            onLongClick = { viewModel.removeFavorite(fav) },
+                        ) {
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(2f / 3f),
+                                ) {
+                                    AsyncImage(
+                                        model = fav.artworkUrl,
+                                        contentDescription = fav.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.55f))
+                                            .then(
+                                                if (isTv) Modifier.focusProperties { canFocus = false }
+                                                else Modifier.clickable { viewModel.removeFavorite(fav) },
+                                            )
+                                            .padding(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Favorite,
+                                            contentDescription = "Rimuovi dai preferiti",
+                                            tint = Color(0xFFE83A5F),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = fav.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(LocalSpacing.current.xs),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (isContinueSelected) {
             if (continueWatching.isEmpty()) {
                 EmptyState(
                     title = "Nessuna serie iniziata",

@@ -62,7 +62,8 @@ fun CatalogBrowserScaffold(
     onSelectCategory: (String?) -> Unit,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenFavorites: () -> Unit,
+    isFavoritesSelected: Boolean = false,
+    onSelectFavorites: () -> Unit,
     isContinueWatchingSelected: Boolean = false,
     onSelectContinueWatching: (() -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -70,10 +71,10 @@ fun CatalogBrowserScaffold(
     val isTv = LocalIsTv.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val isWide = isTv || screenWidthDp >= 600
-    val selectedCategoryName = if (isContinueWatchingSelected) {
-        "Continua a guardare"
-    } else {
-        categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "Tutti"
+    val selectedCategoryName = when {
+        isFavoritesSelected -> "Preferiti"
+        isContinueWatchingSelected -> "Continua a guardare"
+        else -> categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "Tutti"
     }
     val timeLabel = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
     val dateLabel = remember { SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(Date()) }
@@ -187,15 +188,15 @@ fun CatalogBrowserScaffold(
                     item {
                         CategorySidebarItem(
                             label = "PREFERITI",
-                            selected = false,
-                            onClick = onOpenFavorites,
+                            selected = isFavoritesSelected,
+                            onClick = onSelectFavorites,
                         )
                     }
                     if (onSelectContinueWatching != null) {
                         item {
                             CategorySidebarItem(
                                 label = "CONTINUA A GUARDARE",
-                                selected = isContinueWatchingSelected,
+                                selected = !isFavoritesSelected && isContinueWatchingSelected,
                                 onClick = onSelectContinueWatching,
                             )
                         }
@@ -203,14 +204,14 @@ fun CatalogBrowserScaffold(
                     item {
                         CategorySidebarItem(
                             label = "TUTTI",
-                            selected = !isContinueWatchingSelected && selectedCategoryId == null,
+                            selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == null,
                             onClick = { onSelectCategory(null) },
                         )
                     }
                     items(categories, key = { it.id }) { cat ->
                         CategorySidebarItem(
                             label = cat.name.uppercase(),
-                            selected = !isContinueWatchingSelected && selectedCategoryId == cat.id,
+                            selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == cat.id,
                             onClick = { onSelectCategory(cat.id) },
                         )
                     }
@@ -230,10 +231,17 @@ fun CatalogBrowserScaffold(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    item {
+                        FilterChip(
+                            selected = isFavoritesSelected,
+                            onClick = onSelectFavorites,
+                            label = { Text("Preferiti") },
+                        )
+                    }
                     if (onSelectContinueWatching != null) {
                         item {
                             FilterChip(
-                                selected = isContinueWatchingSelected,
+                                selected = !isFavoritesSelected && isContinueWatchingSelected,
                                 onClick = onSelectContinueWatching,
                                 label = { Text("Continua a guardare") },
                             )
@@ -241,14 +249,14 @@ fun CatalogBrowserScaffold(
                     }
                     item {
                         FilterChip(
-                            selected = !isContinueWatchingSelected && selectedCategoryId == null,
+                            selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == null,
                             onClick = { onSelectCategory(null) },
                             label = { Text("Tutti") },
                         )
                     }
                     items(categories, key = { it.id }) { cat ->
                         FilterChip(
-                            selected = !isContinueWatchingSelected && selectedCategoryId == cat.id,
+                            selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == cat.id,
                             onClick = { onSelectCategory(cat.id) },
                             label = { Text(cat.name) },
                         )

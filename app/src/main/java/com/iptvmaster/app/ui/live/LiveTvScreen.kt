@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -72,13 +73,14 @@ import com.iptvmaster.app.ui.theme.LocalSpacing
 fun LiveTvScreen(
     onBack: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
-    onOpenFavorites: () -> Unit = {},
     onPlay: (PlaybackRequest) -> Unit,
     viewModel: LiveTvViewModel = hiltViewModel(),
 ) {
     val isTv = LocalIsTv.current
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
+    val isFavoritesSelected by viewModel.isFavoritesSelected.collectAsStateWithLifecycle()
+    val favoriteChannels by viewModel.favoriteChannels.collectAsStateWithLifecycle()
     val channels = viewModel.channelsPaged.collectAsLazyPagingItems()
     val selectedChannel by viewModel.selectedChannel.collectAsStateWithLifecycle()
     val selectedEpg by viewModel.selectedChannelEpg.collectAsStateWithLifecycle()
@@ -98,9 +100,41 @@ fun LiveTvScreen(
         onSelectCategory = viewModel::selectCategory,
         onBack = onBack,
         onOpenSearch = onOpenSearch,
-        onOpenFavorites = onOpenFavorites,
+        isFavoritesSelected = isFavoritesSelected,
+        onSelectFavorites = viewModel::selectFavorites,
     ) {
-        if (channels.itemCount == 0) {
+        if (isFavoritesSelected) {
+            if (favoriteChannels.isEmpty()) {
+                EmptyState(
+                    title = "Nessun canale preferito",
+                    subtitle = "Aggiungi canali Live TV ai preferiti per ritrovarli qui.",
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 130.dp),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    gridItems(favoriteChannels, key = { it.id }) { channel ->
+                        ChannelGridCard(
+                            channel = channel,
+                            currentProg = channel.epgChannelId?.let { currentPrograms[it] },
+                            isFavorite = channel.id in favoriteIds,
+                            isTv = isTv,
+                            onPlay = onPlay,
+                            onOpenEpg = {
+                                viewModel.selectChannelForEpg(channel)
+                                showEpgSheet = true
+                            },
+                            onToggleFavorite = { viewModel.toggleFavorite(channel) },
+                            onLongClick = { actionDialogChannel = channel },
+                        )
+                    }
+                }
+            }
+        } else if (channels.itemCount == 0) {
             EmptyState(
                 title = "Nessun canale Live",
                 subtitle = "Sincronizza il profilo o seleziona un'altra categoria.",
@@ -118,119 +152,19 @@ fun LiveTvScreen(
                     key = { idx -> channels.peek(idx)?.id ?: idx },
                 ) { idx ->
                     val channel = channels[idx] ?: return@items
-                    FocusableCard(
-                        onClick = {
-                            onPlay(
-                                PlaybackRequest(
-                                    profileId = channel.profileId,
-                                    contentType = MediaType.LIVE,
-                                    contentId = channel.id,
-                                    title = channel.name,
-                                    artworkUrl = channel.logoUrl,
-                                    streamUrl = channel.streamUrl,
-                                ),
-                            )
+                    ChannelGridCard(
+                        channel = channel,
+                        currentProg = channel.epgChannelId?.let { currentPrograms[it] },
+                        isFavorite = channel.id in favoriteIds,
+                        isTv = isTv,
+                        onPlay = onPlay,
+                        onOpenEpg = {
+                            viewModel.selectChannelForEpg(channel)
+                            showEpgSheet = true
                         },
-                        onLongClick = {
-                            actionDialogChannel = channel
-                        },
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1.25f)
-                                    .background(Color(0xFF161C26)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AsyncImage(
-                                    model = channel.logoUrl,
-                                    contentDescription = channel.name,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(10.dp),
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(2.dp),
-                                ) {
-                                    val iconFocusModifier = if (isTv) {
-                                        Modifier.focusProperties { canFocus = false }
-                                    } else {
-                                        Modifier
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.selectChannelForEpg(channel)
-                                            showEpgSheet = true
-                                        },
-                                        modifier = iconFocusModifier.size(28.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Info,
-                                            contentDescription = "EPG",
-                                            tint = Color.White.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    val isFavorite = channel.id in favoriteIds
-                                    IconButton(
-                                        onClick = { viewModel.toggleFavorite(channel) },
-                                        modifier = iconFocusModifier.size(28.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = "Preferito",
-                                            tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            val currentProg = channel.epgChannelId?.let { currentPrograms[it] }
-                            val nowMs = System.currentTimeMillis()
-                            val progProgress = currentProg?.progressFraction(nowMs) ?: 0f
-                            if (progProgress > 0f) {
-                                LinearProgressIndicator(
-                                    progress = { progProgress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.dp),
-                                    color = Color(0xFF1ED99A),
-                                    trackColor = Color.White.copy(alpha = 0.15f),
-                                )
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Color(0xFF0E131B))
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = channel.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = currentProg?.title ?: "Live • Nessuna info EPG",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (currentProg != null) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.45f),
-                                    maxLines = 1,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .basicMarquee(),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
+                        onToggleFavorite = { viewModel.toggleFavorite(channel) },
+                        onLongClick = { actionDialogChannel = channel },
+                    )
                 }
             }
         }
@@ -410,6 +344,126 @@ fun LiveTvScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(LocalSpacing.current.lg))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChannelGridCard(
+    channel: Channel,
+    currentProg: com.iptvmaster.app.domain.model.EpgProgram?,
+    isFavorite: Boolean,
+    isTv: Boolean,
+    onPlay: (PlaybackRequest) -> Unit,
+    onOpenEpg: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    FocusableCard(
+        onClick = {
+            onPlay(
+                PlaybackRequest(
+                    profileId = channel.profileId,
+                    contentType = MediaType.LIVE,
+                    contentId = channel.id,
+                    title = channel.name,
+                    artworkUrl = channel.logoUrl,
+                    streamUrl = channel.streamUrl,
+                ),
+            )
+        },
+        onLongClick = onLongClick,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.25f)
+                    .background(Color(0xFF161C26)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = channel.logoUrl,
+                    contentDescription = channel.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp),
+                ) {
+                    val iconFocusModifier = if (isTv) {
+                        Modifier.focusProperties { canFocus = false }
+                    } else {
+                        Modifier
+                    }
+                    IconButton(
+                        onClick = onOpenEpg,
+                        modifier = iconFocusModifier.size(28.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = "EPG",
+                            tint = Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = iconFocusModifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Preferito",
+                            tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+            val nowMs = System.currentTimeMillis()
+            val progProgress = currentProg?.progressFraction(nowMs) ?: 0f
+            if (progProgress > 0f) {
+                LinearProgressIndicator(
+                    progress = { progProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = Color(0xFF1ED99A),
+                    trackColor = Color.White.copy(alpha = 0.15f),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0E131B))
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = channel.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = currentProg?.title ?: "Live • Nessuna info EPG",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (currentProg != null) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.45f),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee(),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

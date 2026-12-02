@@ -6,6 +6,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.domain.model.Category
+import com.iptvmaster.app.domain.model.FavoriteItem
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.VodItem
 import com.iptvmaster.app.domain.model.WatchHistoryItem
@@ -43,6 +44,9 @@ class VodViewModel @Inject constructor(
 
     private val _isContinueWatchingSelected = MutableStateFlow(false)
     val isContinueWatchingSelected: StateFlow<Boolean> = _isContinueWatchingSelected.asStateFlow()
+
+    private val _isFavoritesSelected = MutableStateFlow(false)
+    val isFavoritesSelected: StateFlow<Boolean> = _isFavoritesSelected.asStateFlow()
 
     val continueWatchingVods: StateFlow<List<WatchHistoryItem>> = activeProfile
         .flatMapLatest { profile ->
@@ -85,21 +89,31 @@ class VodViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val favoriteVodIds: StateFlow<Set<Long>> = activeProfile
+    val favoriteVods: StateFlow<List<FavoriteItem>> = activeProfile
         .flatMapLatest { profile ->
-            if (profile == null) flowOf(emptySet())
+            if (profile == null) flowOf(emptyList())
             else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.VOD)
-                .map { list -> list.map { it.contentId }.toSet() }
         }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val favoriteVodIds: StateFlow<Set<Long>> = favoriteVods
+        .map { list -> list.map { it.contentId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     fun selectCategory(categoryId: String?) {
+        _isFavoritesSelected.value = false
         _isContinueWatchingSelected.value = false
         _selectedCategoryId.value = categoryId
     }
 
     fun selectContinueWatching() {
+        _isFavoritesSelected.value = false
         _isContinueWatchingSelected.value = true
+    }
+
+    fun selectFavorites() {
+        _isContinueWatchingSelected.value = false
+        _isFavoritesSelected.value = true
     }
 
     fun loadDetail(vodId: Long) {
@@ -125,6 +139,18 @@ class VodViewModel @Inject constructor(
                 contentId = vod.id,
                 title = vod.name,
                 artworkUrl = vod.posterUrl,
+            )
+        }
+    }
+
+    fun removeFavorite(item: FavoriteItem) {
+        viewModelScope.launch {
+            userLibraryRepository.toggleFavorite(
+                profileId = item.profileId,
+                type = item.contentType,
+                contentId = item.contentId,
+                title = item.title,
+                artworkUrl = item.artworkUrl,
             )
         }
     }

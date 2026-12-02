@@ -21,14 +21,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SwitchAccount
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
@@ -76,8 +75,7 @@ fun HomeScreen(
     onOpenSeries: () -> Unit,
     onOpenEpg: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
-    onOpenFavorites: () -> Unit = {},
-    onOpenSpeedTest: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenVodDetail: (Long) -> Unit = {},
     onOpenSeriesDetail: (Long) -> Unit = {},
     onPlay: (PlaybackRequest) -> Unit,
@@ -179,17 +177,11 @@ fun HomeScreen(
                         }
                     }
                 }
-                IconButton(onClick = onOpenSpeedTest) {
-                    Icon(Icons.Default.Speed, contentDescription = "Speedtest", tint = Color.White)
-                }
-                IconButton(onClick = onOpenFavorites) {
-                    Icon(Icons.Default.Favorite, contentDescription = "Preferiti", tint = Color.White)
-                }
                 IconButton(onClick = viewModel::syncNow) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Aggiorna", tint = Color.White)
+                    Icon(Icons.Default.Refresh, contentDescription = "Aggiorna catalogo", tint = Color.White)
                 }
-                IconButton(onClick = onSwitchProfile) {
-                    Icon(Icons.Default.SwitchAccount, contentDescription = "Cambia profilo", tint = Color.White)
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Default.Settings, contentDescription = "Impostazioni", tint = Color.White)
                 }
             }
         }
@@ -311,7 +303,7 @@ fun HomeScreen(
             )
             if (isWide) {
                 Text(
-                    text = "IPTVmaster • 100% Open Source",
+                    text = "IPTVmaster • v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.72f),
                 )

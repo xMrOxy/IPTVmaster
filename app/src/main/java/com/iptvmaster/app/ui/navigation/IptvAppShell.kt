@@ -52,10 +52,10 @@ import com.iptvmaster.app.ui.live.EpgGuideScreen
 import com.iptvmaster.app.ui.live.LiveTvScreen
 import com.iptvmaster.app.ui.login.LoginScreen
 import com.iptvmaster.app.ui.player.PlayerScreen
-import com.iptvmaster.app.ui.search.FavoritesScreen
 import com.iptvmaster.app.ui.search.SearchScreen
 import com.iptvmaster.app.ui.series.SeriesDetailScreen
 import com.iptvmaster.app.ui.series.SeriesScreen
+import com.iptvmaster.app.ui.settings.SettingsScreen
 import com.iptvmaster.app.ui.speedtest.SpeedTestScreen
 import com.iptvmaster.app.ui.theme.IptvBackground
 import com.iptvmaster.app.ui.theme.IptvPrimary
@@ -203,8 +203,7 @@ private fun IptvNavHost(
                 onOpenSeries = { navController.navigate(Route.Series.route) },
                 onOpenEpg = { navController.navigate(Route.Epg.route) },
                 onOpenSearch = { navController.navigate(Route.Search.route) },
-                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
-                onOpenSpeedTest = { navController.navigate(Route.SpeedTest.route) },
+                onOpenSettings = { navController.navigate(Route.Settings.route) },
                 onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
                 onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
                 onPlay = { req -> navController.navigate(Route.Player.create(req)) },
@@ -215,7 +214,6 @@ private fun IptvNavHost(
             LiveTvScreen(
                 onBack = { navController.popBackStack() },
                 onOpenSearch = { navController.navigate(Route.Search.route) },
-                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
                 onPlay = { req -> navController.navigate(Route.Player.create(req)) },
             )
         }
@@ -223,7 +221,6 @@ private fun IptvNavHost(
             VodScreen(
                 onBack = { navController.popBackStack() },
                 onOpenSearch = { navController.navigate(Route.Search.route) },
-                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
                 onPlay = { req -> navController.navigate(Route.Player.create(req)) },
                 onOpenDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
             )
@@ -232,7 +229,6 @@ private fun IptvNavHost(
             SeriesScreen(
                 onBack = { navController.popBackStack() },
                 onOpenSearch = { navController.navigate(Route.Search.route) },
-                onOpenFavorites = { navController.navigate(Route.Favorites.route) },
                 onPlay = { req -> navController.navigate(Route.Player.create(req)) },
                 onOpenDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
             )
@@ -251,12 +247,11 @@ private fun IptvNavHost(
                 onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
             )
         }
-        composable(Route.Favorites.route) {
-            FavoritesScreen(
+        composable(Route.Settings.route) {
+            SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
-                onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
-                onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
+                onOpenSpeedTest = { navController.navigate(Route.SpeedTest.route) },
+                onSwitchProfile = { navController.navigate(Route.Login.route) },
             )
         }
         composable(Route.SpeedTest.route) {
