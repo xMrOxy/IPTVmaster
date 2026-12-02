@@ -80,6 +80,7 @@
     <string name="live_favorite_cd">Preferito</string>
     <string name="live_no_epg_info">Live • Nessuna info EPG</string>
     <string name="live_action_watch">Guarda canale</string>
+    <string name="live_action_dialog_subtitle">Scegli un\'azione per questo canale:</string>
     <string name="live_action_add_favorite">Aggiungi ai preferiti</string>
     <string name="live_action_remove_favorite">Rimuovi dai preferiti</string>
     <string name="live_action_epg">Vedi guida EPG</string>
