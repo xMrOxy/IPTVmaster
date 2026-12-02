@@ -1,8 +1,11 @@
 package com.iptvmaster.app.ui.live
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -67,7 +72,11 @@ import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.ui.components.CatalogBrowserScaffold
 import com.iptvmaster.app.ui.components.EmptyState
 import com.iptvmaster.app.ui.components.FocusableCard
+import com.iptvmaster.app.ui.theme.IptvFocusBorder
+import com.iptvmaster.app.ui.theme.IptvOutline
 import com.iptvmaster.app.ui.theme.IptvSurface
+import com.iptvmaster.app.ui.theme.IptvSurfaceElevated
+import com.iptvmaster.app.ui.theme.IptvSurfaceVariant
 import com.iptvmaster.app.ui.theme.LocalSpacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -181,6 +190,7 @@ fun LiveTvScreen(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = IptvSurface,
+                border = BorderStroke(1.dp, IptvOutline.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
@@ -227,82 +237,36 @@ fun LiveTvScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Scegli un'azione per questo canale:",
+                        text = stringResource(R.string.live_action_dialog_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    FocusableCard(
+                    DialogActionOption(
+                        icon = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        iconTint = if (isFav) Color(0xFFE83A5F) else Color.White,
+                        label = if (isFav) stringResource(R.string.live_action_remove_favorite) else stringResource(R.string.live_action_add_favorite),
                         onClick = {
                             viewModel.toggleFavorite(targetChannel)
                             actionDialogChannel = null
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
-                        ) {
-                            Icon(
-                                imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = null,
-                                tint = if (isFav) Color(0xFFE83A5F) else Color.White,
-                            )
-                            Text(
-                                text = if (isFav) stringResource(R.string.live_action_remove_favorite) else stringResource(R.string.live_action_add_favorite),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                    FocusableCard(
+                    )
+                    DialogActionOption(
+                        icon = Icons.Default.Info,
+                        iconTint = Color.White,
+                        label = stringResource(R.string.live_action_epg),
                         onClick = {
                             viewModel.selectChannelForEpg(targetChannel)
                             actionDialogChannel = null
                             showEpgSheet = true
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                            )
-                            Text(
-                                text = stringResource(R.string.live_action_epg),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                    FocusableCard(
+                    )
+                    DialogActionOption(
+                        icon = Icons.Default.Close,
+                        iconTint = Color.White,
+                        label = stringResource(R.string.action_close),
                         onClick = { actionDialogChannel = null },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = null,
-                            )
-                            Text(
-                                text = stringResource(R.string.action_close),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -468,5 +432,43 @@ private fun ChannelGridCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DialogActionOption(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color,
+    label: String,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (focused) IptvSurfaceElevated else IptvSurfaceVariant)
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) IptvFocusBorder else IptvOutline.copy(alpha = 0.35f),
+                shape = shape,
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = LocalSpacing.current.md, vertical = LocalSpacing.current.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+        )
     }
 }
