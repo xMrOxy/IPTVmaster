@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -37,7 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +84,15 @@ fun SeriesScreen(
     val favoriteSeries by viewModel.favoriteSeries.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteSeriesIds.collectAsStateWithLifecycle()
     val series = viewModel.seriesPaged.collectAsLazyPagingItems()
+    val gridState = rememberLazyGridState()
+    var previousCategoryId by rememberSaveable { mutableStateOf(selectedCategoryId) }
+
+    LaunchedEffect(selectedCategoryId) {
+        if (previousCategoryId != selectedCategoryId) {
+            previousCategoryId = selectedCategoryId
+            gridState.scrollToItem(0)
+        }
+    }
 
     CatalogBrowserScaffold(
         sectionTitle = stringResource(R.string.series_title),
@@ -229,6 +243,7 @@ fun SeriesScreen(
             )
         } else {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

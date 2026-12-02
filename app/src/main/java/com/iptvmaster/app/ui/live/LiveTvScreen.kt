@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -41,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +101,15 @@ fun LiveTvScreen(
     val favoriteIds by viewModel.favoriteChannelIds.collectAsStateWithLifecycle()
     var showEpgSheet by remember { mutableStateOf(false) }
     var actionDialogChannel by remember { mutableStateOf<Channel?>(null) }
+    val gridState = rememberLazyGridState()
+    var previousCategoryId by rememberSaveable { mutableStateOf(selectedCategoryId) }
+
+    LaunchedEffect(selectedCategoryId) {
+        if (previousCategoryId != selectedCategoryId) {
+            previousCategoryId = selectedCategoryId
+            gridState.scrollToItem(0)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.ensureEpgLoaded()
@@ -152,6 +163,7 @@ fun LiveTvScreen(
             )
         } else {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 130.dp),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
