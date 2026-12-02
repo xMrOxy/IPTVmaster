@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.network.SpeedTestState
 import java.util.Locale
 import kotlin.math.cos
@@ -138,7 +140,7 @@ fun SpeedTestScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Indietro",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Color.White,
                         )
                     }
@@ -287,9 +289,9 @@ fun SpeedTestScreen(
                     }
 
                     val statusText = when (val s = state) {
-                        SpeedTestState.Idle -> "Premi VAI per iniziare"
+                        SpeedTestState.Idle -> stringResource(R.string.speedtest_idle_hint)
                         is SpeedTestState.Running -> s.phase
-                        is SpeedTestState.Error -> "Errore: ${s.message}"
+                        is SpeedTestState.Error -> stringResource(R.string.speedtest_error, s.message)
                         is SpeedTestState.Completed -> ""
                     }
                     Text(
@@ -355,8 +357,8 @@ fun SpeedTestScreen(
                                 NerdStat("Min / Max", "${done.pingMinMs}/${done.pingMaxMs} ms", Modifier.weight(1f))
                                 NerdStat("Jitter", String.format(Locale.US, "%.1f ms", done.jitterMs), Modifier.weight(1f))
                                 NerdStat("Loss", "${done.packetLossPercent}%", Modifier.weight(1f))
-                                NerdStat("Picco DL", String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
-                                NerdStat("Dati DL/UL", String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
+                                NerdStat(stringResource(R.string.speedtest_peak_dl), String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
+                                NerdStat(stringResource(R.string.speedtest_data_dl_ul), String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
                             }
                         } else {
                             Column(
@@ -378,8 +380,8 @@ fun SpeedTestScreen(
                                     horizontalArrangement = Arrangement.SpaceEvenly,
                                 ) {
                                     NerdStat("Loss", "${done.packetLossPercent}%", Modifier.weight(1f))
-                                    NerdStat("Picco DL", String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
-                                    NerdStat("Dati DL/UL", String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
+                                    NerdStat(stringResource(R.string.speedtest_peak_dl), String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
+                                    NerdStat(stringResource(R.string.speedtest_data_dl_ul), String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
                                 }
                             }
                         }
@@ -410,8 +412,8 @@ fun SpeedTestScreen(
                     Text(
                         text = when {
                             isRunning -> "..."
-                            state is SpeedTestState.Completed || state is SpeedTestState.Error -> "RIPETI"
-                            else -> "VAI"
+                            state is SpeedTestState.Completed || state is SpeedTestState.Error -> stringResource(R.string.speedtest_repeat)
+                            else -> stringResource(R.string.speedtest_go)
                         },
                         style = (if (isCompactHeight) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall)
                             .copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
@@ -426,10 +428,10 @@ fun SpeedTestScreen(
 @Composable
 private fun QualityBadge(downloadMbps: Double) {
     val qualityText = when {
-        downloadMbps >= 25.0 -> "Ottima per 4K UHD"
-        downloadMbps >= 10.0 -> "Buona per Full HD (1080p)"
-        downloadMbps >= 4.0 -> "Sufficiente per HD / SD"
-        else -> "Connessione lenta (possibile buffering)"
+        downloadMbps >= 25.0 -> stringResource(R.string.speedtest_quality_4k)
+        downloadMbps >= 10.0 -> stringResource(R.string.speedtest_quality_fhd)
+        downloadMbps >= 4.0 -> stringResource(R.string.speedtest_quality_hd)
+        else -> stringResource(R.string.speedtest_quality_slow)
     }
     Surface(
         shape = RoundedCornerShape(20.dp),

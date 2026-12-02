@@ -41,9 +41,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.Category
 import java.text.SimpleDateFormat
@@ -69,15 +72,16 @@ fun CatalogBrowserScaffold(
     content: @Composable () -> Unit,
 ) {
     val isTv = LocalIsTv.current
+    val appLocale = LocalAppLocale.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val isWide = isTv || screenWidthDp >= 600
     val selectedCategoryName = when {
-        isFavoritesSelected -> "Preferiti"
-        isContinueWatchingSelected -> "Continua a guardare"
-        else -> categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "Tutti"
+        isFavoritesSelected -> stringResource(R.string.catalog_selected_favorites)
+        isContinueWatchingSelected -> stringResource(R.string.catalog_selected_continue)
+        else -> categories.firstOrNull { it.id == selectedCategoryId }?.name ?: stringResource(R.string.catalog_selected_all)
     }
-    val timeLabel = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
-    val dateLabel = remember { SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(Date()) }
+    val timeLabel = remember(appLocale) { SimpleDateFormat("HH:mm", appLocale).format(Date()) }
+    val dateLabel = remember(appLocale) { SimpleDateFormat("EEEE, dd MMM yyyy", appLocale).format(Date()) }
 
     Column(
         modifier = Modifier
@@ -100,7 +104,7 @@ fun CatalogBrowserScaffold(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Indietro",
+                        contentDescription = stringResource(R.string.action_back),
                         tint = Color.White,
                     )
                 }
@@ -159,7 +163,7 @@ fun CatalogBrowserScaffold(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "CATEGORIE",
+                            text = stringResource(R.string.catalog_categories),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.6f),
                         )
@@ -168,7 +172,7 @@ fun CatalogBrowserScaffold(
                 IconButton(onClick = onOpenSearch) {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Cerca",
+                        contentDescription = stringResource(R.string.home_search),
                         tint = Color.White,
                     )
                 }
@@ -187,7 +191,7 @@ fun CatalogBrowserScaffold(
                 ) {
                     item {
                         CategorySidebarItem(
-                            label = "PREFERITI",
+                            label = stringResource(R.string.catalog_favorites),
                             selected = isFavoritesSelected,
                             onClick = onSelectFavorites,
                         )
@@ -195,7 +199,7 @@ fun CatalogBrowserScaffold(
                     if (onSelectContinueWatching != null) {
                         item {
                             CategorySidebarItem(
-                                label = "CONTINUA A GUARDARE",
+                                label = stringResource(R.string.catalog_continue_watching),
                                 selected = !isFavoritesSelected && isContinueWatchingSelected,
                                 onClick = onSelectContinueWatching,
                             )
@@ -203,7 +207,7 @@ fun CatalogBrowserScaffold(
                     }
                     item {
                         CategorySidebarItem(
-                            label = "TUTTI",
+                            label = stringResource(R.string.catalog_all),
                             selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == null,
                             onClick = { onSelectCategory(null) },
                         )
@@ -235,7 +239,7 @@ fun CatalogBrowserScaffold(
                         FilterChip(
                             selected = isFavoritesSelected,
                             onClick = onSelectFavorites,
-                            label = { Text("Preferiti") },
+                            label = { Text(stringResource(R.string.catalog_favorites_chip)) },
                         )
                     }
                     if (onSelectContinueWatching != null) {
@@ -243,7 +247,7 @@ fun CatalogBrowserScaffold(
                             FilterChip(
                                 selected = !isFavoritesSelected && isContinueWatchingSelected,
                                 onClick = onSelectContinueWatching,
-                                label = { Text("Continua a guardare") },
+                                label = { Text(stringResource(R.string.catalog_continue_watching_chip)) },
                             )
                         }
                     }
@@ -251,7 +255,7 @@ fun CatalogBrowserScaffold(
                         FilterChip(
                             selected = !isFavoritesSelected && !isContinueWatchingSelected && selectedCategoryId == null,
                             onClick = { onSelectCategory(null) },
-                            label = { Text("Tutti") },
+                            label = { Text(stringResource(R.string.catalog_all_chip)) },
                         )
                     }
                     items(categories, key = { it.id }) { cat ->

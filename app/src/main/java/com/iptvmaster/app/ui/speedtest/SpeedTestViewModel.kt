@@ -31,7 +31,7 @@ class SpeedTestViewModel @Inject constructor(
             val serverUrl = profileRepository.getActiveProfile()?.serverUrl?.takeIf { it.isNotBlank() }
             speedTestRunner.runSpeedTest(serverUrl)
                 .catch { e ->
-                    _state.value = SpeedTestState.Error(e.message ?: "Errore durante lo speedtest")
+                    _state.value = SpeedTestState.Error(e.message ?: "Speed test error")
                 }
                 .collect { st ->
                     _state.value = st

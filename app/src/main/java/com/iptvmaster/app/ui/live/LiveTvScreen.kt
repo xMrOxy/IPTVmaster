@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.domain.model.Channel
@@ -94,7 +96,7 @@ fun LiveTvScreen(
     }
 
     CatalogBrowserScaffold(
-        sectionTitle = "Live TV",
+        sectionTitle = stringResource(R.string.live_title),
         categories = categories,
         selectedCategoryId = selectedCategoryId,
         onSelectCategory = viewModel::selectCategory,
@@ -106,8 +108,8 @@ fun LiveTvScreen(
         if (isFavoritesSelected) {
             if (favoriteChannels.isEmpty()) {
                 EmptyState(
-                    title = "Nessun canale preferito",
-                    subtitle = "Aggiungi canali Live TV ai preferiti per ritrovarli qui.",
+                    title = stringResource(R.string.live_empty_favorites_title),
+                    subtitle = stringResource(R.string.live_empty_favorites_subtitle),
                 )
             } else {
                 LazyVerticalGrid(
@@ -136,8 +138,8 @@ fun LiveTvScreen(
             }
         } else if (channels.itemCount == 0) {
             EmptyState(
-                title = "Nessun canale Live",
-                subtitle = "Sincronizza il profilo o seleziona un'altra categoria.",
+                title = stringResource(R.string.live_empty_title),
+                subtitle = stringResource(R.string.live_empty_subtitle),
             )
         } else {
             LazyVerticalGrid(
@@ -250,7 +252,7 @@ fun LiveTvScreen(
                                 tint = if (isFav) Color(0xFFE83A5F) else Color.White,
                             )
                             Text(
-                                text = if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                                text = if (isFav) stringResource(R.string.live_action_remove_favorite) else stringResource(R.string.live_action_add_favorite),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -275,7 +277,7 @@ fun LiveTvScreen(
                                 contentDescription = null,
                             )
                             Text(
-                                text = "Leggi guida EPG",
+                                text = stringResource(R.string.live_action_epg),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -296,7 +298,7 @@ fun LiveTvScreen(
                                 contentDescription = null,
                             )
                             Text(
-                                text = "Chiudi",
+                                text = stringResource(R.string.action_close),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -320,7 +322,7 @@ fun LiveTvScreen(
                 )
                 if (selectedEpg.isEmpty()) {
                     Text(
-                        text = "Nessuna programmazione EPG disponibile per questo canale.",
+                        text = stringResource(R.string.live_epg_sheet_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -408,7 +410,7 @@ private fun ChannelGridCard(
                     ) {
                         Icon(
                             Icons.Default.Info,
-                            contentDescription = "EPG",
+                            contentDescription = stringResource(R.string.live_epg_cd),
                             tint = Color.White.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp),
                         )
@@ -419,7 +421,7 @@ private fun ChannelGridCard(
                     ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "Preferito",
+                            contentDescription = stringResource(R.string.live_favorite_cd),
                             tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp),
                         )
@@ -455,7 +457,7 @@ private fun ChannelGridCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = currentProg?.title ?: "Live • Nessuna info EPG",
+                    text = currentProg?.title ?: stringResource(R.string.live_no_epg_info),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (currentProg != null) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.45f),
                     maxLines = 1,

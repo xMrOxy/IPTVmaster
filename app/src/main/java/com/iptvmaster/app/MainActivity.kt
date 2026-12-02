@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
         } else {
             android.R.drawable.ic_media_play
         }
-        val title = if (isPlaying) "Stop" else "Riprendi"
+        val title = if (isPlaying) "Stop" else "Resume"
         val action = RemoteAction(
             Icon.createWithResource(this, iconRes),
             title,

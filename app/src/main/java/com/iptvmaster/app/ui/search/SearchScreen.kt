@@ -43,12 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.FavoriteItem
 import com.iptvmaster.app.domain.model.MediaType
@@ -81,17 +83,17 @@ fun SearchScreen(
             horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.xs),
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
             }
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::updateQuery,
-                label = { Text("Cerca canali, film o serie TV...") },
+                label = { Text(stringResource(R.string.search_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.updateQuery("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Pulisci")
+                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.search_clear_cd))
                         }
                     }
                 },
@@ -102,13 +104,13 @@ fun SearchScreen(
 
         if (query.trim().length < 2) {
             EmptyState(
-                title = "Ricerca rapida",
-                subtitle = "Inserisci almeno 2 caratteri per cercare nel catalogo.",
+                title = stringResource(R.string.search_idle_title),
+                subtitle = stringResource(R.string.search_idle_subtitle),
             )
         } else if (results.isEmpty) {
             EmptyState(
-                title = "Nessun risultato",
-                subtitle = "Nessun contenuto trovato per \"$query\".",
+                title = stringResource(R.string.search_empty_title),
+                subtitle = stringResource(R.string.search_empty_subtitle, query),
             )
         } else {
             LazyColumn(
@@ -117,12 +119,12 @@ fun SearchScreen(
             ) {
                 if (results.channels.isNotEmpty()) {
                     item {
-                        Text("Canali Live (${results.channels.size})", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.search_section_live, results.channels.size), style = MaterialTheme.typography.titleMedium)
                     }
                     items(results.channels, key = { "ch_${it.id}" }) { ch ->
                         SearchResultRow(
                             title = ch.name,
-                            subtitle = "Live TV",
+                            subtitle = stringResource(R.string.search_type_live),
                             artworkUrl = ch.logoUrl,
                             onClick = {
                                 onPlay(
@@ -142,12 +144,12 @@ fun SearchScreen(
 
                 if (results.vods.isNotEmpty()) {
                     item {
-                        Text("Film (${results.vods.size})", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.search_section_vod, results.vods.size), style = MaterialTheme.typography.titleMedium)
                     }
                     items(results.vods, key = { "vod_${it.id}" }) { vod ->
                         SearchResultRow(
                             title = vod.name,
-                            subtitle = "Film (VOD)",
+                            subtitle = stringResource(R.string.search_type_vod),
                             artworkUrl = vod.posterUrl,
                             onClick = { onOpenVodDetail(vod.id) },
                         )
@@ -156,12 +158,12 @@ fun SearchScreen(
 
                 if (results.series.isNotEmpty()) {
                     item {
-                        Text("Serie TV (${results.series.size})", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.search_section_series, results.series.size), style = MaterialTheme.typography.titleMedium)
                     }
                     items(results.series, key = { "ser_${it.id}" }) { ser ->
                         SearchResultRow(
                             title = ser.name,
-                            subtitle = "Serie TV",
+                            subtitle = stringResource(R.string.search_type_series),
                             artworkUrl = ser.coverUrl,
                             onClick = { onOpenSeriesDetail(ser.id) },
                         )

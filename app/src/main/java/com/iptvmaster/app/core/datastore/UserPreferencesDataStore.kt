@@ -55,6 +55,10 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_PLAYER_USER_AGENT]?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT
     }
 
+    val appLanguage: Flow<String> = safeData.map { prefs ->
+        prefs[KEY_APP_LANGUAGE]?.takeIf { it.isNotBlank() } ?: DEFAULT_APP_LANGUAGE
+    }
+
     suspend fun setActiveProfileId(profileId: Long?) {
         dataStore.edit { prefs ->
             if (profileId == null || profileId <= 0L) {
@@ -116,6 +120,13 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setAppLanguage(languageCode: String) {
+        val normalized = languageCode.trim().lowercase().ifBlank { DEFAULT_APP_LANGUAGE }
+        dataStore.edit { prefs ->
+            prefs[KEY_APP_LANGUAGE] = normalized
+        }
+    }
+
     suspend fun clearAll() {
         dataStore.edit { it.clear() }
     }
@@ -124,6 +135,7 @@ class UserPreferencesDataStore @Inject constructor(
         const val PREFERENCES_FILE_NAME = "user_preferences"
         const val DEFAULT_LIVE_FORMAT = "m3u8"
         const val DEFAULT_USER_AGENT = "IPTVmaster/1.0"
+        const val DEFAULT_APP_LANGUAGE = "system"
 
         private val KEY_ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         private val KEY_PREFERRED_LIVE_FORMAT = stringPreferencesKey("preferred_live_format")
@@ -132,5 +144,6 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_SUBTITLES_ENABLED = booleanPreferencesKey("subtitles_enabled")
         private val KEY_EPG_TIME_OFFSET_MINUTES = intPreferencesKey("epg_time_offset_minutes")
         private val KEY_PLAYER_USER_AGENT = stringPreferencesKey("player_user_agent")
+        private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 }

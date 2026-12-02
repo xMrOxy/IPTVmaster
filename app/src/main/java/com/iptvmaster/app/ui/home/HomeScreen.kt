@@ -46,12 +46,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iptvmaster.app.BuildConfig
+import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
@@ -85,28 +88,25 @@ fun HomeScreen(
     val profile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val isTv = LocalIsTv.current
+    val appLocale = LocalAppLocale.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val isWide = isTv || screenWidthDp >= 600
 
     if (profile == null) {
         EmptyState(
-            title = "Nessun profilo attivo",
-            subtitle = "Configura o seleziona un profilo Xtream Codes o M3U per iniziare.",
-            actionLabel = "Vai al Login",
+            title = stringResource(R.string.home_no_profile_title),
+            subtitle = stringResource(R.string.home_no_profile_subtitle),
+            actionLabel = stringResource(R.string.home_go_to_login),
             onAction = onSwitchProfile,
         )
         return
     }
 
     val currentProfile = profile!!
-    val lastUpdatedLabel = remember(currentProfile.lastSyncAtMs) {
-        formatLastUpdated(currentProfile.lastSyncAtMs)
-    }
-    val expirationLabel = remember(currentProfile.expDateEpochSec) {
-        formatExpiration(currentProfile.expDateEpochSec)
-    }
-    val clockLabel = remember {
-        SimpleDateFormat("HH:mm  •  dd MMM yyyy", Locale.getDefault()).format(Date())
+    val lastUpdatedLabel = formatLastUpdated(currentProfile.lastSyncAtMs, appLocale)
+    val expirationLabel = formatExpiration(currentProfile.expDateEpochSec, appLocale)
+    val clockLabel = remember(appLocale) {
+        SimpleDateFormat("HH:mm  •  dd MMM yyyy", appLocale).format(Date())
     }
 
     Column(
@@ -141,7 +141,7 @@ fun HomeScreen(
                 if (isWide) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "$clockLabel  •  Aggiornato: $lastUpdatedLabel",
+                        text = "$clockLabel  •  ${stringResource(R.string.home_updated_label, lastUpdatedLabel)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f),
                     )
@@ -164,13 +164,13 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Cerca",
+                            contentDescription = stringResource(R.string.home_search),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp),
                         )
                         if (isWide) {
                             Text(
-                                text = "Ricerca",
+                                text = stringResource(R.string.home_search),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White,
                             )
@@ -178,10 +178,10 @@ fun HomeScreen(
                     }
                 }
                 IconButton(onClick = viewModel::syncNow) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Aggiorna catalogo", tint = Color.White)
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.home_refresh_catalog), tint = Color.White)
                 }
                 IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Default.Settings, contentDescription = "Impostazioni", tint = Color.White)
+                    Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings), tint = Color.White)
                 }
             }
         }
@@ -203,7 +203,7 @@ fun HomeScreen(
         } else if (syncState is SyncState.Error) {
             val err = syncState as SyncState.Error
             Text(
-                text = "Errore sincronizzazione: ${err.message}",
+                text = stringResource(R.string.home_sync_error, err.message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -225,7 +225,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     DashboardHeroCard(
-                        title = "LIVE TV",
+                        title = stringResource(R.string.home_section_live),
                         icon = Icons.Default.LiveTv,
                         gradientColors = LiveGradient,
                         onClick = onOpenLiveTv,
@@ -234,7 +234,7 @@ fun HomeScreen(
                             .fillMaxHeight(),
                     )
                     DashboardHeroCard(
-                        title = "FILM",
+                        title = stringResource(R.string.home_section_movies),
                         icon = Icons.Default.PlayCircleOutline,
                         gradientColors = MoviesGradient,
                         onClick = onOpenVod,
@@ -243,7 +243,7 @@ fun HomeScreen(
                             .fillMaxHeight(),
                     )
                     DashboardHeroCard(
-                        title = "SERIE TV",
+                        title = stringResource(R.string.home_section_series),
                         icon = Icons.Default.Movie,
                         gradientColors = SeriesGradient,
                         onClick = onOpenSeries,
@@ -255,7 +255,7 @@ fun HomeScreen(
             }
         } else {
             DashboardHeroCard(
-                title = "LIVE TV",
+                title = stringResource(R.string.home_section_live),
                 icon = Icons.Default.LiveTv,
                 gradientColors = LiveGradient,
                 onClick = onOpenLiveTv,
@@ -268,7 +268,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 DashboardHeroCard(
-                    title = "FILM",
+                    title = stringResource(R.string.home_section_movies),
                     icon = Icons.Default.PlayCircleOutline,
                     gradientColors = MoviesGradient,
                     onClick = onOpenVod,
@@ -277,7 +277,7 @@ fun HomeScreen(
                         .height(175.dp),
                 )
                 DashboardHeroCard(
-                    title = "SERIE TV",
+                    title = stringResource(R.string.home_section_series),
                     icon = Icons.Default.Movie,
                     gradientColors = SeriesGradient,
                     onClick = onOpenSeries,
@@ -297,7 +297,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Scadenza: $expirationLabel",
+                text = stringResource(R.string.home_expiration_label, expirationLabel),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.78f),
             )
@@ -309,7 +309,11 @@ fun HomeScreen(
                 )
             }
             Text(
-                text = if (isWide) "Profilo: ${currentProfile.name}" else "Profilo: ${currentProfile.name} • Aggiornato: $lastUpdatedLabel",
+                text = if (isWide) {
+                    stringResource(R.string.home_profile_label, currentProfile.name)
+                } else {
+                    stringResource(R.string.home_profile_updated_label, currentProfile.name, lastUpdatedLabel)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.85f),
             )
@@ -363,18 +367,20 @@ private fun DashboardHeroCard(
     }
 }
 
-private fun formatLastUpdated(lastSyncAtMs: Long): String {
-    if (lastSyncAtMs <= 0L) return "Mai"
+@Composable
+private fun formatLastUpdated(lastSyncAtMs: Long, locale: Locale): String {
+    if (lastSyncAtMs <= 0L) return stringResource(R.string.home_updated_never)
     val diffSec = ((System.currentTimeMillis() - lastSyncAtMs) / 1000L).coerceAtLeast(0L)
     return when {
-        diffSec < 60L -> "${diffSec}s fa"
-        diffSec < 3600L -> "${diffSec / 60L}m fa"
-        diffSec < 86400L -> "${diffSec / 3600L}h fa"
-        else -> SimpleDateFormat("dd/MM", Locale.getDefault()).format(Date(lastSyncAtMs))
+        diffSec < 60L -> stringResource(R.string.home_updated_just_now)
+        diffSec < 3600L -> stringResource(R.string.home_updated_minutes_ago, diffSec / 60L)
+        diffSec < 86400L -> stringResource(R.string.home_updated_hours_ago, diffSec / 3600L)
+        else -> SimpleDateFormat("dd/MM", locale).format(Date(lastSyncAtMs))
     }
 }
 
-private fun formatExpiration(expEpochSec: Long?): String {
-    if (expEpochSec == null || expEpochSec <= 0L) return "Illimitata"
-    return SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(expEpochSec * 1000L))
+@Composable
+private fun formatExpiration(expEpochSec: Long?, locale: Locale): String {
+    if (expEpochSec == null || expEpochSec <= 0L) return stringResource(R.string.home_expiration_unlimited)
+    return SimpleDateFormat("dd MMM yyyy", locale).format(Date(expEpochSec * 1000L))
 }

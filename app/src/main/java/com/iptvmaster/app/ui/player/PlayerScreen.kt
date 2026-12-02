@@ -73,12 +73,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -261,7 +263,7 @@ fun PlayerScreen(
                     .padding(LocalSpacing.current.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(text = "Errore riproduzione", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text(text = stringResource(R.string.player_error_title), style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Text(text = error, style = MaterialTheme.typography.bodyMedium, color = Color.LightGray)
                 TextButton(
                     onClick = onBack,
@@ -276,7 +278,7 @@ fun PlayerScreen(
                             },
                         ),
                 ) {
-                    Text("Torna indietro")
+                    Text(stringResource(R.string.player_go_back))
                 }
             }
         }
@@ -314,7 +316,7 @@ fun PlayerScreen(
                                 onBack()
                             },
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Indietro",
+                            contentDescription = stringResource(R.string.action_back),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
@@ -329,18 +331,18 @@ fun PlayerScreen(
                         PlayerIconButton(
                             onClick = viewModel::requestPictureInPicture,
                             icon = Icons.Default.PictureInPictureAlt,
-                            contentDescription = "Picture in Picture",
+                            contentDescription = stringResource(R.string.player_pip_cd),
                         )
                         PlayerIconButton(
                             onClick = { showAudioDialog = true },
                             icon = Icons.Default.Audiotrack,
-                            contentDescription = "Tracce Audio",
+                            contentDescription = stringResource(R.string.player_audio_cd),
                             modifier = Modifier.focusRequester(audioButtonFocusRequester),
                         )
                         PlayerIconButton(
                             onClick = { showSubtitleDialog = true },
                             icon = Icons.Default.Subtitles,
-                            contentDescription = "Sottotitoli",
+                            contentDescription = stringResource(R.string.player_subtitles_cd),
                             modifier = Modifier.focusRequester(subtitleButtonFocusRequester),
                         )
                     }
@@ -362,7 +364,7 @@ fun PlayerScreen(
                     PlayerIconButton(
                         onClick = viewModel::togglePlayPause,
                         icon = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (playerState.isPlaying) "Pausa" else "Riproduci",
+                        contentDescription = if (playerState.isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_play),
                         modifier = Modifier.focusRequester(playPauseFocusRequester),
                     )
                     if (request.contentType != MediaType.LIVE) {
@@ -392,7 +394,7 @@ fun PlayerScreen(
                     ) {
                         Icon(Icons.Default.LiveTv, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Torna Live")
+                        Text(stringResource(R.string.player_return_live))
                     }
                 } else if (request.contentType != MediaType.LIVE && playerState.durationMs > 0L) {
                     var sliderFocused by remember { mutableStateOf(false) }
@@ -547,18 +549,19 @@ private fun AudioSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Audio e Amplificazione") },
+        title = { Text(stringResource(R.string.player_audio_dialog_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Amplificazione volume (Boost)", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.player_audio_boost_label), style = MaterialTheme.typography.titleSmall)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf(0 to "Off", 6 to "+6 dB", 8 to "+8 dB", 12 to "+12 dB", 16 to "+16 dB").forEachIndexed { index, (db, label) ->
+                    val offLabel = stringResource(R.string.player_audio_boost_off)
+                    listOf(0 to offLabel, 6 to "+6 dB", 8 to "+8 dB", 12 to "+12 dB", 16 to "+16 dB").forEachIndexed { index, (db, label) ->
                         val selected = audioBoostDb == db
                         var focused by remember { mutableStateOf(false) }
                         Surface(
@@ -581,9 +584,9 @@ private fun AudioSettingsDialog(
                         }
                     }
                 }
-                Text("Traccia audio", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.player_audio_track_label), style = MaterialTheme.typography.titleSmall)
                 if (audioTracks.isEmpty()) {
-                    Text("Traccia predefinita attiva.")
+                    Text(stringResource(R.string.player_audio_track_default))
                 } else {
                     audioTracks.forEach { track ->
                         TrackOptionRow(
@@ -616,14 +619,14 @@ private fun SubtitleSelectionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Seleziona sottotitoli") },
+        title = { Text(stringResource(R.string.player_subtitles_dialog_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TrackOptionRow(
-                    label = "Disattivati",
+                    label = stringResource(R.string.player_subtitles_off),
                     selected = subtitlesDisabled,
                     onClick = { onSelectTrack(null) },
                     modifier = Modifier.focusRequester(firstOptionFocusRequester),
@@ -690,7 +693,7 @@ private fun DialogCloseButton(onClick: () -> Unit) {
                 },
             ),
     ) {
-        Text("Chiudi")
+        Text(stringResource(R.string.action_close))
     }
 }
 

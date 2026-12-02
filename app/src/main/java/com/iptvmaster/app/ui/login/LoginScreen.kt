@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.Profile
 import com.iptvmaster.app.domain.model.SyncState
@@ -103,7 +105,7 @@ fun LoginScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Indietro",
+                            contentDescription = stringResource(R.string.action_back),
                         )
                     }
                 }
@@ -119,7 +121,7 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "• Open Source IPTV Player (Xtream Codes & M3U)",
+                    text = stringResource(R.string.login_tagline_tv),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -190,7 +192,7 @@ fun LoginScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Indietro",
+                            contentDescription = stringResource(R.string.action_back),
                         )
                     }
                 }
@@ -208,7 +210,7 @@ fun LoginScreen(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = "Open Source IPTV Player (Xtream Codes & M3U)",
+                text = stringResource(R.string.login_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -253,7 +255,7 @@ private fun AddProfileForm(
         verticalArrangement = Arrangement.spacedBy(if (isWide) spacing.sm else spacing.md),
     ) {
         Text(
-            text = "Aggiungi nuovo profilo",
+            text = stringResource(R.string.login_add_profile),
             style = MaterialTheme.typography.titleLarge,
         )
 
@@ -265,7 +267,7 @@ private fun AddProfileForm(
                 onClick = { viewModel.setMode(LoginMode.XTREAM) },
                 label = {
                     Text(
-                        text = "Xtream Codes API",
+                        text = stringResource(R.string.login_type_xtream),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -292,7 +294,7 @@ private fun AddProfileForm(
                 onClick = { viewModel.setMode(LoginMode.M3U) },
                 label = {
                     Text(
-                        text = "Playlist M3U / M3U8",
+                        text = stringResource(R.string.login_type_m3u),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -319,7 +321,7 @@ private fun AddProfileForm(
         OutlinedTextField(
             value = uiState.profileName,
             onValueChange = viewModel::updateProfileName,
-            label = { Text("Nome profilo (es. Casa, TV)") },
+            label = { Text(stringResource(R.string.login_profile_name_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -328,7 +330,7 @@ private fun AddProfileForm(
             OutlinedTextField(
                 value = uiState.serverUrl,
                 onValueChange = viewModel::updateServerUrl,
-                label = { Text("Server URL (es. https://example.com)") },
+                label = { Text(stringResource(R.string.login_server_url_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -377,7 +379,7 @@ private fun AddProfileForm(
             OutlinedTextField(
                 value = uiState.m3uUrl,
                 onValueChange = viewModel::updateM3uUrl,
-                label = { Text("URL Playlist M3U / M3U8") },
+                label = { Text(stringResource(R.string.login_m3u_url_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -385,7 +387,7 @@ private fun AddProfileForm(
             OutlinedTextField(
                 value = uiState.xmltvUrl,
                 onValueChange = viewModel::updateXmltvUrl,
-                label = { Text("URL EPG XMLTV (opzionale)") },
+                label = { Text(stringResource(R.string.login_xmltv_url_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -403,7 +405,7 @@ private fun AddProfileForm(
         if (uiState.isLoading) {
             val syncLabel = when (val s = syncState) {
                 is SyncState.InProgress -> s.stage
-                else -> "Connessione e sincronizzazione in corso..."
+                else -> stringResource(R.string.login_sync_in_progress)
             }
             val progress = (syncState as? SyncState.InProgress)?.progress
             Text(
@@ -444,7 +446,7 @@ private fun AddProfileForm(
                 .onFocusChanged { submitFocused = it.isFocused },
         ) {
             Text(
-                text = if (uiState.isLoading) "Sincronizzazione..." else "Accedi e Sincronizza",
+                text = if (uiState.isLoading) stringResource(R.string.login_button_syncing) else stringResource(R.string.login_button_submit),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             )
         }
@@ -466,7 +468,7 @@ private fun SavedProfilesSection(
         verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
     ) {
         Text(
-            text = "Profili salvati",
+            text = stringResource(R.string.login_saved_profiles),
             style = MaterialTheme.typography.titleLarge,
         )
         LazyColumn(
@@ -521,7 +523,7 @@ private fun SavedProfilesSection(
 
                     FocusableCard(
                         onClick = { profilePendingDelete = profile },
-                        contentDescription = "Elimina profilo ${profile.name}",
+                        contentDescription = stringResource(R.string.login_delete_profile_cd, profile.name),
                         modifier = Modifier.size(52.dp),
                     ) {
                         Box(
@@ -530,7 +532,7 @@ private fun SavedProfilesSection(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Elimina profilo",
+                                contentDescription = stringResource(R.string.login_delete_profile_title),
                                 tint = IptvError,
                             )
                         }
@@ -544,9 +546,9 @@ private fun SavedProfilesSection(
     if (targetDelete != null) {
         AlertDialog(
             onDismissRequest = { profilePendingDelete = null },
-            title = { Text("Elimina profilo") },
+            title = { Text(stringResource(R.string.login_delete_profile_title)) },
             text = {
-                Text("Vuoi eliminare il profilo \"${targetDelete.name}\"? Tutti i dati sincronizzati verranno rimossi.")
+                Text(stringResource(R.string.login_delete_profile_message, targetDelete.name))
             },
             confirmButton = {
                 Button(
@@ -559,12 +561,12 @@ private fun SavedProfilesSection(
                         contentColor = Color.White,
                     ),
                 ) {
-                    Text("Elimina")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { profilePendingDelete = null }) {
-                    Text("Annulla")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )

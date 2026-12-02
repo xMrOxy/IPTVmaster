@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -59,10 +61,10 @@ fun EpgGuideScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                 }
                 Text(
-                    text = "Guida TV (EPG)",
+                    text = stringResource(R.string.epg_guide_title),
                     style = MaterialTheme.typography.headlineMedium,
                 )
             }
@@ -72,7 +74,7 @@ fun EpgGuideScreen(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(LocalSpacing.current.xs))
-                Text(if (isSyncing) "Aggiornamento..." else "Aggiorna XMLTV")
+                Text(if (isSyncing) stringResource(R.string.epg_syncing) else stringResource(R.string.epg_sync_xmltv))
             }
         }
 
@@ -82,8 +84,8 @@ fun EpgGuideScreen(
 
         if (channels.isEmpty()) {
             EmptyState(
-                title = "Nessun canale Live",
-                subtitle = "Sincronizza una playlist per visualizzare la guida TV.",
+                title = stringResource(R.string.live_empty_title),
+                subtitle = stringResource(R.string.epg_empty_subtitle),
             )
         } else {
             LazyColumn(
@@ -116,7 +118,7 @@ fun EpgGuideScreen(
                             Spacer(modifier = Modifier.height(LocalSpacing.current.xs))
                             if (channelPrograms.isEmpty()) {
                                 Text(
-                                    text = "Nessun dato EPG • Premi Aggiorna XMLTV o seleziona il canale",
+                                    text = stringResource(R.string.epg_no_data),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
