@@ -59,6 +59,30 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_APP_LANGUAGE]?.takeIf { it.isNotBlank() } ?: DEFAULT_APP_LANGUAGE
     }
 
+    val playerBufferPreset: Flow<String> = safeData.map { prefs ->
+        prefs[KEY_PLAYER_BUFFER_PRESET]?.takeIf { it.isNotBlank() } ?: DEFAULT_BUFFER_PRESET
+    }
+
+    val videoDecoderMode: Flow<String> = safeData.map { prefs ->
+        prefs[KEY_VIDEO_DECODER_MODE]?.takeIf { it.isNotBlank() } ?: DEFAULT_VIDEO_DECODER
+    }
+
+    val playerAspectRatio: Flow<String> = safeData.map { prefs ->
+        prefs[KEY_PLAYER_ASPECT_RATIO]?.takeIf { it.isNotBlank() } ?: DEFAULT_ASPECT_RATIO
+    }
+
+    val defaultAudioBoostDb: Flow<Int> = safeData.map { prefs ->
+        (prefs[KEY_DEFAULT_AUDIO_BOOST_DB] ?: 0).coerceIn(0, 16)
+    }
+
+    val seekStepSeconds: Flow<Int> = safeData.map { prefs ->
+        prefs[KEY_SEEK_STEP_SECONDS]?.takeIf { it in listOf(5, 10, 30) } ?: DEFAULT_SEEK_STEP_SECONDS
+    }
+
+    val httpTimeoutSeconds: Flow<Int> = safeData.map { prefs ->
+        prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS
+    }
+
     suspend fun setActiveProfileId(profileId: Long?) {
         dataStore.edit { prefs ->
             if (profileId == null || profileId <= 0L) {
@@ -127,6 +151,51 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setPlayerBufferPreset(preset: String) {
+        val normalized = preset.trim().lowercase().let {
+            if (it in listOf("fast", "balanced", "stable")) it else DEFAULT_BUFFER_PRESET
+        }
+        dataStore.edit { prefs -> prefs[KEY_PLAYER_BUFFER_PRESET] = normalized }
+    }
+
+    suspend fun setVideoDecoderMode(mode: String) {
+        val normalized = mode.trim().lowercase().let {
+            if (it in listOf("auto", "hardware", "software")) it else DEFAULT_VIDEO_DECODER
+        }
+        dataStore.edit { prefs -> prefs[KEY_VIDEO_DECODER_MODE] = normalized }
+    }
+
+    suspend fun setPlayerAspectRatio(ratio: String) {
+        val normalized = ratio.trim().lowercase().let {
+            if (it in listOf("fit", "fill", "16_9", "4_3")) it else DEFAULT_ASPECT_RATIO
+        }
+        dataStore.edit { prefs -> prefs[KEY_PLAYER_ASPECT_RATIO] = normalized }
+    }
+
+    suspend fun setDefaultAudioBoostDb(db: Int) {
+        dataStore.edit { prefs -> prefs[KEY_DEFAULT_AUDIO_BOOST_DB] = db.coerceIn(0, 16) }
+    }
+
+    suspend fun setSeekStepSeconds(seconds: Int) {
+        val valid = if (seconds in listOf(5, 10, 30)) seconds else DEFAULT_SEEK_STEP_SECONDS
+        dataStore.edit { prefs -> prefs[KEY_SEEK_STEP_SECONDS] = valid }
+    }
+
+    suspend fun setHttpTimeoutSeconds(seconds: Int) {
+        val valid = if (seconds in listOf(10, 20, 30)) seconds else DEFAULT_HTTP_TIMEOUT_SECONDS
+        dataStore.edit { prefs -> prefs[KEY_HTTP_TIMEOUT_SECONDS] = valid }
+    }
+
+    suspend fun resetTechnicalPreferences() {
+        dataStore.edit { prefs ->
+            val activeId = prefs[KEY_ACTIVE_PROFILE_ID]
+            prefs.clear()
+            if (activeId != null && activeId > 0L) {
+                prefs[KEY_ACTIVE_PROFILE_ID] = activeId
+            }
+        }
+    }
+
     suspend fun clearAll() {
         dataStore.edit { it.clear() }
     }
@@ -134,8 +203,13 @@ class UserPreferencesDataStore @Inject constructor(
     companion object {
         const val PREFERENCES_FILE_NAME = "user_preferences"
         const val DEFAULT_LIVE_FORMAT = "m3u8"
-        const val DEFAULT_USER_AGENT = "IPTVmaster/1.0"
+        const val DEFAULT_USER_AGENT = "VLC/3.0.20"
         const val DEFAULT_APP_LANGUAGE = "system"
+        const val DEFAULT_BUFFER_PRESET = "balanced"
+        const val DEFAULT_VIDEO_DECODER = "auto"
+        const val DEFAULT_ASPECT_RATIO = "fit"
+        const val DEFAULT_SEEK_STEP_SECONDS = 10
+        const val DEFAULT_HTTP_TIMEOUT_SECONDS = 30
 
         private val KEY_ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         private val KEY_PREFERRED_LIVE_FORMAT = stringPreferencesKey("preferred_live_format")
@@ -145,5 +219,11 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_EPG_TIME_OFFSET_MINUTES = intPreferencesKey("epg_time_offset_minutes")
         private val KEY_PLAYER_USER_AGENT = stringPreferencesKey("player_user_agent")
         private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        private val KEY_PLAYER_BUFFER_PRESET = stringPreferencesKey("player_buffer_preset")
+        private val KEY_VIDEO_DECODER_MODE = stringPreferencesKey("video_decoder_mode")
+        private val KEY_PLAYER_ASPECT_RATIO = stringPreferencesKey("player_aspect_ratio")
+        private val KEY_DEFAULT_AUDIO_BOOST_DB = intPreferencesKey("default_audio_boost_db")
+        private val KEY_SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
+        private val KEY_HTTP_TIMEOUT_SECONDS = intPreferencesKey("http_timeout_seconds")
     }
 }

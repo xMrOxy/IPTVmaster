@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.domain.model.Category
 import com.iptvmaster.app.domain.model.Channel
 import com.iptvmaster.app.domain.model.EpgProgram
@@ -34,7 +35,11 @@ class LiveTvViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val epgRepository: EpgRepository,
     private val userLibraryRepository: UserLibraryRepository,
+    userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
+
+    val epgTimeOffsetMinutes: StateFlow<Int> = userPreferencesDataStore.epgTimeOffsetMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val activeProfile = profileRepository.observeActiveProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

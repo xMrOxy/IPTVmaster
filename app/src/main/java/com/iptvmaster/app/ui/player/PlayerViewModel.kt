@@ -3,6 +3,7 @@ package com.iptvmaster.app.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.player.IptvPlayerController
 import com.iptvmaster.app.core.player.MediaTrackOption
 import com.iptvmaster.app.core.player.PipManager
@@ -15,7 +16,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -24,10 +27,15 @@ class PlayerViewModel @Inject constructor(
     private val playerController: IptvPlayerController,
     private val userLibraryRepository: UserLibraryRepository,
     private val pipManager: PipManager,
+    userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
 
     val playerState: StateFlow<PlayerState> = playerController.state
     val isInPipMode: StateFlow<Boolean> = pipManager.isInPipMode
+    val playerAspectRatio: StateFlow<String> = userPreferencesDataStore.playerAspectRatio
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferencesDataStore.DEFAULT_ASPECT_RATIO)
+    val seekStepSeconds: StateFlow<Int> = userPreferencesDataStore.seekStepSeconds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesDataStore.DEFAULT_SEEK_STEP_SECONDS)
 
     private var currentRequest: PlaybackRequest? = null
     private var progressJob: Job? = null
@@ -71,11 +79,13 @@ class PlayerViewModel @Inject constructor(
         playerController.restartLive(req.streamUrl)
     }
 
-    fun seekForward() = playerController.seekBy(10_000L)
+    fun seekForward() = playerController.seekBy(seekStepSeconds.value * 1_000L)
 
-    fun seekBackward() = playerController.seekBy(-10_000L)
+    fun seekBackward() = playerController.seekBy(-seekStepSeconds.value * 1_000L)
 
     fun seekTo(positionMs: Long) = playerController.seekTo(positionMs)
+
+    fun selectVideoTrack(option: MediaTrackOption?) = playerController.selectVideoTrack(option)
 
     fun selectAudioTrack(option: MediaTrackOption) = playerController.selectAudioTrack(option)
 

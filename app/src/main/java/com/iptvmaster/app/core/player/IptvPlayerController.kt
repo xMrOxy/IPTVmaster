@@ -15,15 +15,20 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
 data class MediaTrackOption(
@@ -34,45 +39,104 @@ data class MediaTrackOption(
     val isSelected: Boolean,
 )
 
+data class PlayerNerdStats(
+    val resolution: String = "--",
+    val fps: String = "--",
+    val videoCodec: String = "--",
+    val videoBitrate: String = "--",
+    val audioCodec: String = "--",
+    val audioFormat: String = "--",
+    val bufferedAheadSec: String = "--",
+    val bufferedPercent: Int = 0,
+    val droppedFrames: Int = 0,
+    val streamHost: String = "--",
+    val userAgent: String = "--",
+    val bufferPreset: String = "--",
+)
+
 data class PlayerState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = true,
     val currentPositionMs: Long = 0L,
     val durationMs: Long = 0L,
     val errorMessage: String? = null,
+    val videoTracks: List<MediaTrackOption> = emptyList(),
+    val isVideoQualityAuto: Boolean = true,
     val audioTracks: List<MediaTrackOption> = emptyList(),
     val subtitleTracks: List<MediaTrackOption> = emptyList(),
     val subtitlesDisabled: Boolean = true,
     val audioBoostDb: Int = 0,
+    val nerdStats: PlayerNerdStats = PlayerNerdStats(),
 )
 
 @OptIn(UnstableApi::class)
 class IptvPlayerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
 ) {
     private var exoPlayer: ExoPlayer? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    private var activeUserAgent: String = UserPreferencesDataStore.DEFAULT_USER_AGENT
+    private var activeBufferPreset: String = UserPreferencesDataStore.DEFAULT_BUFFER_PRESET
+    private var currentStreamUrl: String? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     fun getOrCreatePlayer(): ExoPlayer {
         exoPlayer?.let { return it }
 
-        val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+        val (userAgent, timeoutSec, bufferPreset, decoderMode, prefAudio, prefSub, subsEnabled, defaultBoost) =
+            runBlocking {
+                PlayerPrefsSnapshot(
+                    userAgent = userPreferencesDataStore.playerUserAgent.first(),
+                    timeoutSeconds = userPreferencesDataStore.httpTimeoutSeconds.first().toLong(),
+                    bufferPreset = userPreferencesDataStore.playerBufferPreset.first(),
+                    decoderMode = userPreferencesDataStore.videoDecoderMode.first(),
+                    preferredAudioLanguage = userPreferencesDataStore.preferredAudioLanguage.first(),
+                    preferredSubtitleLanguage = userPreferencesDataStore.preferredSubtitleLanguage.first(),
+                    subtitlesEnabled = userPreferencesDataStore.subtitlesEnabled.first(),
+                    defaultAudioBoostDb = userPreferencesDataStore.defaultAudioBoostDb.first(),
+                )
+            }
+
+        val playerClient = okHttpClient.newBuilder()
+            .connectTimeout(timeoutSec, TimeUnit.SECONDS)
+            .build()
+        val dataSourceFactory = OkHttpDataSource.Factory(playerClient)
+            .setUserAgent(userAgent)
         val mediaSourceFactory = DefaultMediaSourceFactory(context)
             .setDataSourceFactory(dataSourceFactory)
 
+        val (minBuf, maxBuf, playBuf, rebuf) = when (bufferPreset) {
+            "fast" -> listOf(5_000, 20_000, 1_000, 2_000)
+            "stable" -> listOf(30_000, 90_000, 5_000, 10_000)
+            else -> listOf(15_000, 50_000, 2_500, 5_000)
+        }
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 2_500, 5_000)
+            .setBufferDurationsMs(minBuf, maxBuf, playBuf, rebuf)
             .build()
+
+        val renderersFactory = DefaultRenderersFactory(context).apply {
+            setEnableDecoderFallback(true)
+            val extMode = when (decoderMode) {
+                "hardware" -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                "software" -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+            }
+            setExtensionRendererMode(extMode)
+        }
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
 
-        return ExoPlayer.Builder(context)
+        _state.update { it.copy(audioBoostDb = defaultBoost) }
+        activeUserAgent = userAgent
+        activeBufferPreset = bufferPreset
+
+        return ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
@@ -81,8 +145,15 @@ class IptvPlayerController @Inject constructor(
             .apply {
                 volume = 1.0f
                 playWhenReady = true
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .apply {
+                        if (!prefAudio.isNullOrBlank()) setPreferredAudioLanguage(prefAudio)
+                        if (!prefSub.isNullOrBlank()) setPreferredTextLanguage(prefSub)
+                        setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subsEnabled)
+                    }
+                    .build()
                 addListener(playerListener)
-                applyLoudnessEnhancer(audioSessionId, _state.value.audioBoostDb)
+                applyLoudnessEnhancer(audioSessionId, defaultBoost)
                 exoPlayer = this
             }
     }
@@ -91,6 +162,7 @@ class IptvPlayerController @Inject constructor(
         streamUrl: String,
         resumePositionMs: Long = 0L,
     ) {
+        currentStreamUrl = streamUrl
         val player = getOrCreatePlayer()
         val mimeType = inferMimeType(streamUrl)
         val mediaItemBuilder = MediaItem.Builder()
@@ -148,12 +220,79 @@ class IptvPlayerController @Inject constructor(
 
     fun refreshProgress() {
         val player = exoPlayer ?: return
+        val vFmt = player.videoFormat
+        val aFmt = player.audioFormat
+        val resolution = if (vFmt != null && vFmt.width > 0 && vFmt.height > 0) {
+            "${vFmt.width}x${vFmt.height}"
+        } else {
+            "--"
+        }
+        val fps = if (vFmt != null && vFmt.frameRate > 0f) {
+            String.format(Locale.US, "%.2f fps", vFmt.frameRate)
+        } else {
+            "--"
+        }
+        val videoCodec = vFmt?.codecs?.takeIf { it.isNotBlank() }
+            ?: vFmt?.sampleMimeType
+            ?: "--"
+        val videoBitrate = if (vFmt != null && vFmt.bitrate > 0) {
+            String.format(Locale.US, "%.2f Mbps", vFmt.bitrate / 1_000_000f)
+        } else {
+            "--"
+        }
+        val audioCodec = aFmt?.codecs?.takeIf { it.isNotBlank() }
+            ?: aFmt?.sampleMimeType
+            ?: "--"
+        val audioFormat = buildString {
+            if (aFmt != null && aFmt.channelCount > 0) append("${aFmt.channelCount}ch")
+            if (aFmt != null && aFmt.sampleRate > 0) {
+                if (isNotEmpty()) append(" • ")
+                append("${aFmt.sampleRate} Hz")
+            }
+            if (aFmt != null && aFmt.bitrate > 0) {
+                if (isNotEmpty()) append(" • ")
+                append("${aFmt.bitrate / 1000} kbps")
+            }
+        }.ifBlank { "--" }
+        val bufferedAheadMs = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)
+        val bufferedAheadSec = String.format(Locale.US, "%.1f s", bufferedAheadMs / 1000f)
+        val dropped = player.videoDecoderCounters?.droppedBufferCount ?: 0
+        val host = currentStreamUrl?.let { runCatching { Uri.parse(it).host }.getOrNull() }
+            ?.takeIf { it.isNotBlank() }
+            ?: "--"
+
         _state.update {
             it.copy(
                 currentPositionMs = player.currentPosition.coerceAtLeast(0L),
                 durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0L } ?: 0L,
+                nerdStats = PlayerNerdStats(
+                    resolution = resolution,
+                    fps = fps,
+                    videoCodec = videoCodec,
+                    videoBitrate = videoBitrate,
+                    audioCodec = audioCodec,
+                    audioFormat = audioFormat,
+                    bufferedAheadSec = bufferedAheadSec,
+                    bufferedPercent = player.bufferedPercentage,
+                    droppedFrames = dropped,
+                    streamHost = host,
+                    userAgent = activeUserAgent,
+                    bufferPreset = activeBufferPreset,
+                ),
             )
         }
+    }
+
+    fun selectVideoTrack(option: MediaTrackOption?) {
+        val player = exoPlayer ?: return
+        val builder = player.trackSelectionParameters.buildUpon()
+        if (option == null) {
+            builder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        } else {
+            val group = player.currentTracks.groups.getOrNull(option.groupIndex) ?: return
+            builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
+        }
+        player.trackSelectionParameters = builder.build()
     }
 
     fun selectAudioTrack(option: MediaTrackOption) {
@@ -228,11 +367,16 @@ class IptvPlayerController @Inject constructor(
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            val video = extractVideoTracks(tracks)
+            val hasVideoOverride = exoPlayer?.trackSelectionParameters?.overrides?.values
+                ?.any { it.type == C.TRACK_TYPE_VIDEO } == true
             val audio = extractTracks(tracks, C.TRACK_TYPE_AUDIO)
             val subtitles = extractTracks(tracks, C.TRACK_TYPE_TEXT)
             val subsDisabled = subtitles.none { it.isSelected }
             _state.update {
                 it.copy(
+                    videoTracks = video,
+                    isVideoQualityAuto = !hasVideoOverride,
                     audioTracks = audio,
                     subtitleTracks = subtitles,
                     subtitlesDisabled = subsDisabled,
@@ -248,6 +392,46 @@ class IptvPlayerController @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun extractVideoTracks(tracks: Tracks): List<MediaTrackOption> {
+        val items = mutableListOf<Triple<Int, Int, MediaTrackOption>>()
+        tracks.groups.forEachIndexed { groupIdx, group ->
+            if (group.type == C.TRACK_TYPE_VIDEO) {
+                for (trackIdx in 0 until group.length) {
+                    if (!group.isTrackSupported(trackIdx)) continue
+                    val format = group.getTrackFormat(trackIdx)
+                    val height = format.height.takeIf { it > 0 } ?: 0
+                    val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
+                    val resLabel = when {
+                        height > 0 -> "${height}p"
+                        format.width > 0 -> "${format.width}w"
+                        else -> "Video ${items.size + 1}"
+                    }
+                    val bitrateLabel = if (bitrate > 0) {
+                        String.format(Locale.US, " • %.1f Mbps", bitrate / 1_000_000f)
+                    } else {
+                        ""
+                    }
+                    items.add(
+                        Triple(
+                            height,
+                            bitrate,
+                            MediaTrackOption(
+                                groupIndex = groupIdx,
+                                trackIndex = trackIdx,
+                                label = "$resLabel$bitrateLabel",
+                                language = null,
+                                isSelected = group.isTrackSelected(trackIdx),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+        return items
+            .sortedWith(compareByDescending<Triple<Int, Int, MediaTrackOption>> { it.first }.thenByDescending { it.second })
+            .map { it.third }
     }
 
     private fun extractTracks(tracks: Tracks, trackType: Int): List<MediaTrackOption> {
@@ -286,3 +470,14 @@ class IptvPlayerController @Inject constructor(
         }
     }
 }
+
+private data class PlayerPrefsSnapshot(
+    val userAgent: String,
+    val timeoutSeconds: Long,
+    val bufferPreset: String,
+    val decoderMode: String,
+    val preferredAudioLanguage: String?,
+    val preferredSubtitleLanguage: String?,
+    val subtitlesEnabled: Boolean,
+    val defaultAudioBoostDb: Int,
+)

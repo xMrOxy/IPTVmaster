@@ -48,7 +48,7 @@ class UserPreferencesDataStoreTest {
             cancelAndIgnoreRemainingEvents()
         }
         prefs.playerUserAgent.test {
-            assertEquals("IPTVmaster/1.0", awaitItem())
+            assertEquals(UserPreferencesDataStore.DEFAULT_USER_AGENT, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -110,7 +110,7 @@ class UserPreferencesDataStoreTest {
             cancelAndIgnoreRemainingEvents()
         }
         prefs.playerUserAgent.test {
-            assertEquals("IPTVmaster/1.0", awaitItem())
+            assertEquals(UserPreferencesDataStore.DEFAULT_USER_AGENT, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
