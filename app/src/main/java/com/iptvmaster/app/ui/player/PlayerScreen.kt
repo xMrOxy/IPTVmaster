@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,13 +35,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,6 +85,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.TimestampUtils
@@ -100,17 +107,26 @@ fun PlayerScreen(
 ) {
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
     val isInPipMode by viewModel.isInPipMode.collectAsStateWithLifecycle()
+    val defaultAspectRatio by viewModel.playerAspectRatio.collectAsStateWithLifecycle()
+    val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var controlsVisible by remember { mutableStateOf(true) }
+    var showPlayerMenuDialog by remember { mutableStateOf(false) }
+    var showVideoQualityDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
     var showSubtitleDialog by remember { mutableStateOf(false) }
+    var showAspectRatioDialog by remember { mutableStateOf(false) }
+    var showNerdStatsDialog by remember { mutableStateOf(false) }
+    var aspectRatioOverride by remember { mutableStateOf<String?>(null) }
+    val activeAspectRatio = aspectRatioOverride ?: defaultAspectRatio
     var interactionTick by remember { mutableIntStateOf(0) }
 
     val rootFocusRequester = remember { FocusRequester() }
     val playPauseFocusRequester = remember { FocusRequester() }
-    val audioButtonFocusRequester = remember { FocusRequester() }
-    val subtitleButtonFocusRequester = remember { FocusRequester() }
+    val settingsButtonFocusRequester = remember { FocusRequester() }
+
+    val anyDialogOpen = showPlayerMenuDialog || showVideoQualityDialog || showAudioDialog || showSubtitleDialog || showAspectRatioDialog || showNerdStatsDialog
 
     val isLivePaused = request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering
     val overlayVisible = (controlsVisible || isLivePaused) && !isInPipMode
@@ -120,8 +136,8 @@ fun PlayerScreen(
     }
 
     // Auto-hide controls after 5s of inactivity when playing and no dialog is open
-    LaunchedEffect(controlsVisible, playerState.isPlaying, showAudioDialog, showSubtitleDialog, interactionTick) {
-        if (controlsVisible && playerState.isPlaying && !showAudioDialog && !showSubtitleDialog) {
+    LaunchedEffect(controlsVisible, playerState.isPlaying, anyDialogOpen, interactionTick) {
+        if (controlsVisible && playerState.isPlaying && !anyDialogOpen) {
             delay(5_000L)
             controlsVisible = false
         }
@@ -132,7 +148,7 @@ fun PlayerScreen(
         if (overlayVisible) {
             delay(60L)
             runCatching { playPauseFocusRequester.requestFocus() }
-        } else if (!showAudioDialog && !showSubtitleDialog) {
+        } else if (!anyDialogOpen) {
             runCatching { rootFocusRequester.requestFocus() }
         }
     }
@@ -149,13 +165,29 @@ fun PlayerScreen(
 
     BackHandler {
         when {
+            showVideoQualityDialog -> {
+                showVideoQualityDialog = false
+                showPlayerMenuDialog = true
+            }
             showAudioDialog -> {
                 showAudioDialog = false
-                runCatching { audioButtonFocusRequester.requestFocus() }
+                showPlayerMenuDialog = true
             }
             showSubtitleDialog -> {
                 showSubtitleDialog = false
-                runCatching { subtitleButtonFocusRequester.requestFocus() }
+                showPlayerMenuDialog = true
+            }
+            showPlayerMenuDialog -> {
+                showPlayerMenuDialog = false
+                runCatching { settingsButtonFocusRequester.requestFocus() }
+            }
+            showAspectRatioDialog -> {
+                showAspectRatioDialog = false
+                showPlayerMenuDialog = true
+            }
+            showNerdStatsDialog -> {
+                showNerdStatsDialog = false
+                showPlayerMenuDialog = true
             }
             controlsVisible && !isLivePaused -> {
                 controlsVisible = false
@@ -236,6 +268,18 @@ fun PlayerScreen(
                 interactionTick++
             },
     ) {
+        val playerViewModifier = when (activeAspectRatio) {
+            "4_3" -> Modifier
+                .align(Alignment.Center)
+                .fillMaxHeight()
+                .aspectRatio(4f / 3f, matchHeightConstraintsFirst = true)
+            "16_9" -> Modifier
+                .align(Alignment.Center)
+                .fillMaxSize()
+                .aspectRatio(16f / 9f)
+            else -> Modifier.fillMaxSize()
+        }
+
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -244,7 +288,14 @@ fun PlayerScreen(
                     player = viewModel.getExoPlayer()
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            update = { view ->
+                view.resizeMode = when (activeAspectRatio) {
+                    "fill" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    "16_9", "4_3" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
+            modifier = playerViewModifier,
         )
 
         if (playerState.isBuffering) {
@@ -334,16 +385,10 @@ fun PlayerScreen(
                             contentDescription = stringResource(R.string.player_pip_cd),
                         )
                         PlayerIconButton(
-                            onClick = { showAudioDialog = true },
-                            icon = Icons.Default.Audiotrack,
-                            contentDescription = stringResource(R.string.player_audio_cd),
-                            modifier = Modifier.focusRequester(audioButtonFocusRequester),
-                        )
-                        PlayerIconButton(
-                            onClick = { showSubtitleDialog = true },
-                            icon = Icons.Default.Subtitles,
-                            contentDescription = stringResource(R.string.player_subtitles_cd),
-                            modifier = Modifier.focusRequester(subtitleButtonFocusRequester),
+                            onClick = { showPlayerMenuDialog = true },
+                            icon = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.player_settings_cd),
+                            modifier = Modifier.focusRequester(settingsButtonFocusRequester),
                         )
                     }
                 }
@@ -357,8 +402,8 @@ fun PlayerScreen(
                     if (request.contentType != MediaType.LIVE) {
                         PlayerIconButton(
                             onClick = viewModel::seekBackward,
-                            icon = Icons.Default.Replay10,
-                            contentDescription = "-10s",
+                            icon = Icons.Default.FastRewind,
+                            contentDescription = "-${seekStepSeconds}s",
                         )
                     }
                     PlayerIconButton(
@@ -370,8 +415,8 @@ fun PlayerScreen(
                     if (request.contentType != MediaType.LIVE) {
                         PlayerIconButton(
                             onClick = viewModel::seekForward,
-                            icon = Icons.Default.Forward10,
-                            contentDescription = "+10s",
+                            icon = Icons.Default.FastForward,
+                            contentDescription = "+${seekStepSeconds}s",
                         )
                     }
                 }
@@ -465,6 +510,74 @@ fun PlayerScreen(
         }
     }
 
+    if (showPlayerMenuDialog) {
+        PlayerSettingsMenuDialog(
+            showVideoQuality = playerState.videoTracks.size > 1,
+            videoQualityLabel = if (playerState.isVideoQualityAuto) {
+                val active = playerState.videoTracks.firstOrNull { it.isSelected }?.label
+                if (active != null) "${stringResource(R.string.player_video_quality_auto)} ($active)"
+                else stringResource(R.string.player_video_quality_auto)
+            } else {
+                playerState.videoTracks.firstOrNull { it.isSelected }?.label
+                    ?: stringResource(R.string.player_video_quality_auto)
+            },
+            audioLabel = playerState.audioTracks.firstOrNull { it.isSelected }?.label
+                ?: stringResource(R.string.player_audio_track_default),
+            subtitleLabel = if (playerState.subtitlesDisabled) {
+                stringResource(R.string.player_subtitles_off)
+            } else {
+                playerState.subtitleTracks.firstOrNull { it.isSelected }?.label
+                    ?: stringResource(R.string.player_subtitles_off)
+            },
+            aspectRatioLabel = when (activeAspectRatio) {
+                "fill" -> stringResource(R.string.settings_aspect_fill)
+                "16_9" -> stringResource(R.string.settings_aspect_16_9)
+                "4_3" -> stringResource(R.string.settings_aspect_4_3)
+                else -> stringResource(R.string.settings_aspect_fit)
+            },
+            onOpenVideoQuality = {
+                showPlayerMenuDialog = false
+                showVideoQualityDialog = true
+            },
+            onOpenAudio = {
+                showPlayerMenuDialog = false
+                showAudioDialog = true
+            },
+            onOpenSubtitles = {
+                showPlayerMenuDialog = false
+                showSubtitleDialog = true
+            },
+            onOpenAspectRatio = {
+                showPlayerMenuDialog = false
+                showAspectRatioDialog = true
+            },
+            onOpenNerdStats = {
+                showPlayerMenuDialog = false
+                showNerdStatsDialog = true
+            },
+            onDismiss = {
+                showPlayerMenuDialog = false
+                runCatching { settingsButtonFocusRequester.requestFocus() }
+            },
+        )
+    }
+
+    if (showVideoQualityDialog) {
+        VideoQualitySelectionDialog(
+            isAuto = playerState.isVideoQualityAuto,
+            videoTracks = playerState.videoTracks,
+            onSelectTrack = { track ->
+                viewModel.selectVideoTrack(track)
+                showVideoQualityDialog = false
+                runCatching { settingsButtonFocusRequester.requestFocus() }
+            },
+            onDismiss = {
+                showVideoQualityDialog = false
+                showPlayerMenuDialog = true
+            },
+        )
+    }
+
     if (showAudioDialog) {
         AudioSettingsDialog(
             audioBoostDb = playerState.audioBoostDb,
@@ -473,11 +586,11 @@ fun PlayerScreen(
             onSelectTrack = { track ->
                 viewModel.selectAudioTrack(track)
                 showAudioDialog = false
-                runCatching { audioButtonFocusRequester.requestFocus() }
+                runCatching { settingsButtonFocusRequester.requestFocus() }
             },
             onDismiss = {
                 showAudioDialog = false
-                runCatching { audioButtonFocusRequester.requestFocus() }
+                showPlayerMenuDialog = true
             },
         )
     }
@@ -489,11 +602,37 @@ fun PlayerScreen(
             onSelectTrack = { track ->
                 viewModel.selectSubtitleTrack(track)
                 showSubtitleDialog = false
-                runCatching { subtitleButtonFocusRequester.requestFocus() }
+                runCatching { settingsButtonFocusRequester.requestFocus() }
             },
             onDismiss = {
                 showSubtitleDialog = false
-                runCatching { subtitleButtonFocusRequester.requestFocus() }
+                showPlayerMenuDialog = true
+            },
+        )
+    }
+
+    if (showAspectRatioDialog) {
+        AspectRatioSelectionDialog(
+            selected = activeAspectRatio,
+            defaultAspectRatio = defaultAspectRatio,
+            onSelect = { ratio ->
+                aspectRatioOverride = ratio
+                showAspectRatioDialog = false
+                runCatching { settingsButtonFocusRequester.requestFocus() }
+            },
+            onDismiss = {
+                showAspectRatioDialog = false
+                showPlayerMenuDialog = true
+            },
+        )
+    }
+
+    if (showNerdStatsDialog) {
+        NerdStatsDialog(
+            stats = playerState.nerdStats,
+            onDismiss = {
+                showNerdStatsDialog = false
+                showPlayerMenuDialog = true
             },
         )
     }
@@ -701,4 +840,255 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Composable
+private fun AspectRatioSelectionDialog(
+    selected: String,
+    defaultAspectRatio: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstOptionFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { firstOptionFocusRequester.requestFocus() }
+    }
+    val defaultSuffix = stringResource(R.string.player_default_suffix)
+    val options = listOf(
+        "fit" to stringResource(R.string.settings_aspect_fit),
+        "fill" to stringResource(R.string.settings_aspect_fill),
+        "16_9" to stringResource(R.string.settings_aspect_16_9),
+        "4_3" to stringResource(R.string.settings_aspect_4_3),
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_aspect_ratio_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                options.forEachIndexed { index, (value, baseLabel) ->
+                    val label = if (value == defaultAspectRatio) "$baseLabel $defaultSuffix" else baseLabel
+                    TrackOptionRow(
+                        label = label,
+                        selected = selected == value,
+                        onClick = { onSelect(value) },
+                        modifier = if (index == 0) Modifier.focusRequester(firstOptionFocusRequester) else Modifier,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun PlayerSettingsMenuDialog(
+    showVideoQuality: Boolean,
+    videoQualityLabel: String,
+    audioLabel: String,
+    subtitleLabel: String,
+    aspectRatioLabel: String,
+    onOpenVideoQuality: () -> Unit,
+    onOpenAudio: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    onOpenAspectRatio: () -> Unit,
+    onOpenNerdStats: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { firstFocus.requestFocus() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_settings_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showVideoQuality) {
+                    PlayerMenuRow(
+                        icon = Icons.Default.HighQuality,
+                        title = stringResource(R.string.player_video_quality_title),
+                        subtitle = videoQualityLabel,
+                        onClick = onOpenVideoQuality,
+                        modifier = Modifier.focusRequester(firstFocus),
+                    )
+                }
+                PlayerMenuRow(
+                    icon = Icons.Default.Audiotrack,
+                    title = stringResource(R.string.player_audio_dialog_title),
+                    subtitle = audioLabel,
+                    onClick = onOpenAudio,
+                    modifier = if (!showVideoQuality) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+                PlayerMenuRow(
+                    icon = Icons.Default.Subtitles,
+                    title = stringResource(R.string.player_subtitles_cd),
+                    subtitle = subtitleLabel,
+                    onClick = onOpenSubtitles,
+                )
+                PlayerMenuRow(
+                    icon = Icons.Default.AspectRatio,
+                    title = stringResource(R.string.player_aspect_ratio_dialog_title),
+                    subtitle = aspectRatioLabel,
+                    onClick = onOpenAspectRatio,
+                )
+                PlayerMenuRow(
+                    icon = Icons.Default.Info,
+                    title = stringResource(R.string.player_info_title),
+                    subtitle = stringResource(R.string.player_info_subtitle),
+                    onClick = onOpenNerdStats,
+                )
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun PlayerMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (focused) {
+                    Modifier
+                        .background(IptvFocusGlow.copy(alpha = 0.20f))
+                        .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VideoQualitySelectionDialog(
+    isAuto: Boolean,
+    videoTracks: List<com.iptvmaster.app.core.player.MediaTrackOption>,
+    onSelectTrack: (com.iptvmaster.app.core.player.MediaTrackOption?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstOptionFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { firstOptionFocusRequester.requestFocus() }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_video_quality_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TrackOptionRow(
+                    label = stringResource(R.string.player_video_quality_auto),
+                    selected = isAuto,
+                    onClick = { onSelectTrack(null) },
+                    modifier = Modifier.focusRequester(firstOptionFocusRequester),
+                )
+                videoTracks.forEach { track ->
+                    TrackOptionRow(
+                        label = track.label,
+                        selected = !isAuto && track.isSelected,
+                        onClick = { onSelectTrack(track) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun NerdStatsDialog(
+    stats: com.iptvmaster.app.core.player.PlayerNerdStats,
+    onDismiss: () -> Unit,
+) {
+    val rows = listOf(
+        "Resolution" to stats.resolution,
+        "FPS" to stats.fps,
+        "Video Codec" to stats.videoCodec,
+        "Video Bitrate" to stats.videoBitrate,
+        "Dropped Frames" to stats.droppedFrames.toString(),
+        "Audio Codec" to stats.audioCodec,
+        "Audio Format" to stats.audioFormat,
+        "Buffer Ahead" to "${stats.bufferedAheadSec} (${stats.bufferedPercent}%)",
+        "Buffer Preset" to stats.bufferPreset,
+        "Stream Host" to stats.streamHost,
+        "User-Agent" to stats.userAgent,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_info_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rows.forEach { (label, value) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
 }

@@ -98,6 +98,7 @@ fun LiveTvScreen(
     val selectedChannel by viewModel.selectedChannel.collectAsStateWithLifecycle()
     val selectedEpg by viewModel.selectedChannelEpg.collectAsStateWithLifecycle()
     val currentPrograms by viewModel.currentProgramsByChannel.collectAsStateWithLifecycle()
+    val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteChannelIds.collectAsStateWithLifecycle()
     var showEpgSheet by remember { mutableStateOf(false) }
     var actionDialogChannel by remember { mutableStateOf<Channel?>(null) }
@@ -303,10 +304,11 @@ fun LiveTvScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
+                    val offsetMs = epgOffsetMinutes * 60_000L
                     selectedEpg.take(8).forEach { prog ->
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs)} • ${prog.title}",
+                                text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs + offsetMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs + offsetMs)} • ${prog.title}",
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             prog.description?.let {

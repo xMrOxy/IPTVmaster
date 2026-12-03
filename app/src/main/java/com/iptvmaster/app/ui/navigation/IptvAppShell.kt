@@ -63,6 +63,8 @@ import com.iptvmaster.app.ui.player.PlayerScreen
 import com.iptvmaster.app.ui.search.SearchScreen
 import com.iptvmaster.app.ui.series.SeriesDetailScreen
 import com.iptvmaster.app.ui.series.SeriesScreen
+import com.iptvmaster.app.ui.settings.SettingsCategory
+import com.iptvmaster.app.ui.settings.SettingsCategoryScreen
 import com.iptvmaster.app.ui.settings.SettingsScreen
 import com.iptvmaster.app.ui.speedtest.SpeedTestScreen
 import com.iptvmaster.app.ui.theme.IptvBackground
@@ -276,6 +278,19 @@ private fun IptvNavHost(
         }
         composable(Route.Settings.route) {
             SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenCategory = { cat -> navController.navigate(Route.SettingsCategory.create(cat.name)) },
+            )
+        }
+        composable(
+            route = Route.SettingsCategory.route,
+            arguments = listOf(navArgument("category") { type = NavType.StringType }),
+        ) { entry ->
+            val rawCat = entry.arguments?.getString("category")
+            val category = runCatching { SettingsCategory.valueOf(rawCat ?: "") }
+                .getOrDefault(SettingsCategory.GENERAL)
+            SettingsCategoryScreen(
+                category = category,
                 onBack = { navController.popBackStack() },
                 onOpenSpeedTest = { navController.navigate(Route.SpeedTest.route) },
                 onSwitchProfile = { navController.navigate(Route.Login.route) },

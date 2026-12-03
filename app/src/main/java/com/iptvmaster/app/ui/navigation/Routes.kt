@@ -13,6 +13,9 @@ sealed class Route(val route: String) {
     data object Epg : Route("epg")
     data object Search : Route("search")
     data object Settings : Route("settings")
+    data object SettingsCategory : Route("settings/{category}") {
+        fun create(categoryName: String): String = "settings/$categoryName"
+    }
     data object SpeedTest : Route("speedtest")
 
     data object VodDetail : Route("vod_detail/{vodId}") {

@@ -47,6 +47,7 @@ fun EpgGuideScreen(
 ) {
     val channels by viewModel.topChannels.collectAsStateWithLifecycle()
     val programs by viewModel.allWindowEpg.collectAsStateWithLifecycle()
+    val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncingEpg.collectAsStateWithLifecycle()
     val nowMs = System.currentTimeMillis()
     val programsByChannel = programs.groupBy { it.epgChannelId }
@@ -123,11 +124,12 @@ fun EpgGuideScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
+                                val offsetMs = epgOffsetMinutes * 60_000L
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm)) {
                                     items(channelPrograms, key = { "${it.epgChannelId}_${it.startTimeMs}" }) { prog ->
                                         Column(modifier = Modifier.width(220.dp)) {
                                             Text(
-                                                text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs)}",
+                                                text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs + offsetMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs + offsetMs)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                             )

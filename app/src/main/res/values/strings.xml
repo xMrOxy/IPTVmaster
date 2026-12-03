@@ -161,6 +161,89 @@
     <string name="settings_language_dialog_title">Select language</string>
     <string name="settings_language_system">System (%1$s)</string>
 
+    <!-- Settings Categories -->
+    <string name="settings_cat_general_title">General &amp; Profiles</string>
+    <string name="settings_cat_general_subtitle">Language, active profile and catalog sync.</string>
+    <string name="settings_cat_general_badge">3 options</string>
+    <string name="settings_cat_network_title">Network &amp; Streaming</string>
+    <string name="settings_cat_network_subtitle">Speedtest, Live stream format, User-Agent, player buffer and HTTP timeout.</string>
+    <string name="settings_cat_network_badge">5 options</string>
+    <string name="settings_cat_player_title">Player Audio / Video</string>
+    <string name="settings_cat_player_subtitle">Audio &amp; subtitle tracks, video decoder, aspect ratio, boost and seek step.</string>
+    <string name="settings_cat_player_badge">7 options</string>
+    <string name="settings_cat_epg_title">EPG &amp; Maintenance</string>
+    <string name="settings_cat_epg_subtitle">EPG time offset, cache cleanup, watch history reset and diagnostics.</string>
+    <string name="settings_cat_epg_badge">5 options</string>
+    <string name="settings_open_category">Open settings</string>
+
+    <!-- Network & Streaming Options -->
+    <string name="settings_live_format_title">Preferred Live format</string>
+    <string name="settings_live_format_subtitle">HLS (.m3u8) for adaptive stability or MPEG-TS (.ts) for faster zapping.</string>
+    <string name="settings_live_format_m3u8">HLS (.m3u8)</string>
+    <string name="settings_live_format_ts">MPEG-TS (.ts)</string>
+    <string name="settings_user_agent_title">Player User-Agent</string>
+    <string name="settings_user_agent_subtitle">HTTP header sent to streaming servers.</string>
+    <string name="settings_user_agent_custom_label">Custom User-Agent</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_buffer_title">Player buffer preset</string>
+    <string name="settings_buffer_subtitle">Adjusts ExoPlayer buffering vs zapping speed.</string>
+    <string name="settings_buffer_fast">Fast zapping (5s–20s)</string>
+    <string name="settings_buffer_balanced">Balanced (15s–50s)</string>
+    <string name="settings_buffer_stable">Anti-buffering (30s–90s)</string>
+    <string name="settings_timeout_title">HTTP connection timeout</string>
+    <string name="settings_timeout_subtitle">Max wait time for slow IPTV servers.</string>
+    <string name="settings_seconds_value">%1$d s</string>
+
+    <!-- Player Audio / Video Options -->
+    <string name="settings_audio_lang_title">Default audio language</string>
+    <string name="settings_audio_lang_subtitle">Preferred audio track selected automatically when available.</string>
+    <string name="settings_sub_enabled_title">Enable subtitles by default</string>
+    <string name="settings_sub_enabled_subtitle">Automatically show subtitles when opening videos.</string>
+    <string name="settings_sub_lang_title">Default subtitle language</string>
+    <string name="settings_sub_lang_subtitle">Preferred subtitle track when subtitles are enabled.</string>
+    <string name="settings_track_auto">Automatic (Stream default)</string>
+    <string name="settings_track_it">Italian (it)</string>
+    <string name="settings_track_en">English (en)</string>
+    <string name="settings_track_es">Spanish (es)</string>
+    <string name="settings_track_fr">French (fr)</string>
+    <string name="settings_track_de">German (de)</string>
+    <string name="settings_decoder_title">Video decoder</string>
+    <string name="settings_decoder_subtitle">Hardware uses device acceleration; Software helps with unsupported codecs.</string>
+    <string name="settings_decoder_auto">Auto (Recommended)</string>
+    <string name="settings_decoder_hw">Hardware only</string>
+    <string name="settings_decoder_sw">Prefer Software</string>
+    <string name="settings_aspect_title">Default aspect ratio</string>
+    <string name="settings_aspect_subtitle">Video scaling mode inside the player.</string>
+    <string name="settings_aspect_fit">Fit (Original)</string>
+    <string name="settings_aspect_fill">Fill / Crop</string>
+    <string name="settings_aspect_16_9">Stretch (16:9)</string>
+    <string name="settings_aspect_4_3">Fixed Width (4:3)</string>
+    <string name="settings_boost_title">Default audio boost</string>
+    <string name="settings_boost_subtitle">Initial volume amplification applied in player.</string>
+    <string name="settings_seek_step_title">Seek step</string>
+    <string name="settings_seek_step_subtitle">Forward / rewind jump duration in VOD &amp; Series.</string>
+    <string name="settings_on">Enabled</string>
+    <string name="settings_off">Disabled</string>
+
+    <!-- EPG & Maintenance Options -->
+    <string name="settings_epg_offset_title">EPG time offset</string>
+    <string name="settings_epg_offset_subtitle">Shift TV guide times if provider XMLTV has a wrong timezone.</string>
+    <string name="settings_epg_offset_zero">0 min (No offset)</string>
+    <string name="settings_epg_offset_value">%1$+d min</string>
+    <string name="settings_clear_cache_title">Clear image cache</string>
+    <string name="settings_clear_cache_subtitle">Free disk &amp; memory space used by posters and channel logos.</string>
+    <string name="settings_clear_cache_done">Image cache cleared.</string>
+    <string name="settings_clear_history_title">Clear watch history</string>
+    <string name="settings_clear_history_subtitle">Remove all \"Continue watching\" progress for the active profile.</string>
+    <string name="settings_clear_history_done">Watch history cleared.</string>
+    <string name="settings_reset_prefs_title">Reset preferences</string>
+    <string name="settings_reset_prefs_subtitle">Restore all technical settings to defaults (keeps active profile).</string>
+    <string name="settings_reset_prefs_done">Preferences restored to defaults.</string>
+    <string name="settings_diagnostics_title">App info &amp; Diagnostics</string>
+    <string name="settings_diagnostics_value">v%1$s • %2$d Live, %3$d Movies, %4$d Series</string>
+    <string name="settings_confirm_title">Confirm action</string>
+    <string name="settings_confirm_action">Confirm</string>
+
     <!-- Speedtest -->
     <string name="speedtest_title">SPEEDTEST</string>
     <string name="speedtest_idle_hint">Press GO to start</string>
@@ -188,4 +271,13 @@
     <string name="player_audio_track_default">Default track active.</string>
     <string name="player_subtitles_dialog_title">Select subtitles</string>
     <string name="player_subtitles_off">Off</string>
+    <string name="player_aspect_ratio_cd">Aspect Ratio</string>
+    <string name="player_aspect_ratio_dialog_title">Aspect Ratio</string>
+    <string name="player_default_suffix">(Default)</string>
+    <string name="player_settings_cd">Player settings</string>
+    <string name="player_settings_dialog_title">Playback options</string>
+    <string name="player_video_quality_title">Video quality</string>
+    <string name="player_video_quality_auto">Auto</string>
+    <string name="player_info_title">Info (Stats for Nerds)</string>
+    <string name="player_info_subtitle">Resolution, codec, bitrate, buffer &amp; network</string>
 </resources>
