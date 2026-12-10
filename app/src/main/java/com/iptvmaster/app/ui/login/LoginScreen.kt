@@ -93,6 +93,7 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
@@ -128,41 +129,32 @@ fun LoginScreen(
             }
 
             if (profiles.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xl),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        SavedProfilesSection(
-                            profiles = profiles,
-                            onSelect = viewModel::selectProfile,
-                            onDelete = viewModel::deleteProfile,
-                            isWide = true,
-                            modifier = Modifier
-                                .weight(0.9f)
-                                .heightIn(max = 380.dp),
-                        )
-                        AddProfileForm(
-                            uiState = uiState,
-                            syncState = syncState,
-                            isWide = true,
-                            viewModel = viewModel,
-                            modifier = Modifier.weight(1.1f),
-                        )
-                    }
+                    SavedProfilesSection(
+                        profiles = profiles,
+                        onSelect = viewModel::selectProfile,
+                        onDelete = viewModel::deleteProfile,
+                        isWide = true,
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .heightIn(max = 380.dp),
+                    )
+                    AddProfileForm(
+                        uiState = uiState,
+                        syncState = syncState,
+                        isWide = true,
+                        viewModel = viewModel,
+                        modifier = Modifier.weight(1.1f),
+                    )
                 }
             } else {
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     AddProfileForm(
                         uiState = uiState,
@@ -318,24 +310,28 @@ private fun AddProfileForm(
             )
         }
 
-        OutlinedTextField(
-            value = uiState.profileName,
-            onValueChange = viewModel::updateProfileName,
-            label = { Text(stringResource(R.string.login_profile_name_label)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
         if (uiState.mode == LoginMode.XTREAM) {
-            OutlinedTextField(
-                value = uiState.serverUrl,
-                onValueChange = viewModel::updateServerUrl,
-                label = { Text(stringResource(R.string.login_server_url_label)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
             if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    OutlinedTextField(
+                        value = uiState.profileName,
+                        onValueChange = viewModel::updateProfileName,
+                        label = { Text(stringResource(R.string.login_profile_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = uiState.serverUrl,
+                        onValueChange = viewModel::updateServerUrl,
+                        label = { Text(stringResource(R.string.login_server_url_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.weight(1.4f),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -359,6 +355,21 @@ private fun AddProfileForm(
                 }
             } else {
                 OutlinedTextField(
+                    value = uiState.profileName,
+                    onValueChange = viewModel::updateProfileName,
+                    label = { Text(stringResource(R.string.login_profile_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = uiState.serverUrl,
+                    onValueChange = viewModel::updateServerUrl,
+                    label = { Text(stringResource(R.string.login_server_url_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
                     value = uiState.username,
                     onValueChange = viewModel::updateUsername,
                     label = { Text("Username") },
@@ -376,6 +387,13 @@ private fun AddProfileForm(
                 )
             }
         } else {
+            OutlinedTextField(
+                value = uiState.profileName,
+                onValueChange = viewModel::updateProfileName,
+                label = { Text(stringResource(R.string.login_profile_name_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(
                 value = uiState.m3uUrl,
                 onValueChange = viewModel::updateM3uUrl,
