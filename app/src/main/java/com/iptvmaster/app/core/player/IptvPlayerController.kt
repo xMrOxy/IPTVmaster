@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -39,6 +40,14 @@ data class MediaTrackOption(
     val isSelected: Boolean,
 )
 
+data class ExternalSubtitleTrack(
+    val id: String,
+    val uri: Uri,
+    val mimeType: String,
+    val language: String?,
+    val label: String,
+)
+
 data class PlayerNerdStats(
     val resolution: String = "--",
     val fps: String = "--",
@@ -46,6 +55,7 @@ data class PlayerNerdStats(
     val videoBitrate: String = "--",
     val audioCodec: String = "--",
     val audioFormat: String = "--",
+    val subtitlesSummary: String = "--",
     val bufferedAheadSec: String = "--",
     val bufferedPercent: Int = 0,
     val droppedFrames: Int = 0,
@@ -65,6 +75,8 @@ data class PlayerState(
     val audioTracks: List<MediaTrackOption> = emptyList(),
     val subtitleTracks: List<MediaTrackOption> = emptyList(),
     val subtitlesDisabled: Boolean = true,
+    val activeExternalSubtitle: ExternalSubtitleTrack? = null,
+    val subtitleDiagnostics: List<String> = emptyList(),
     val audioBoostDb: Int = 0,
     val nerdStats: PlayerNerdStats = PlayerNerdStats(),
 )
@@ -80,6 +92,7 @@ class IptvPlayerController @Inject constructor(
     private var activeUserAgent: String = UserPreferencesDataStore.DEFAULT_USER_AGENT
     private var activeBufferPreset: String = UserPreferencesDataStore.DEFAULT_BUFFER_PRESET
     private var currentStreamUrl: String? = null
+    private var activeExternalSubtitle: ExternalSubtitleTrack? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
@@ -103,10 +116,14 @@ class IptvPlayerController @Inject constructor(
         val playerClient = okHttpClient.newBuilder()
             .connectTimeout(timeoutSec, TimeUnit.SECONDS)
             .build()
-        val dataSourceFactory = OkHttpDataSource.Factory(playerClient)
+        val httpDataSourceFactory = OkHttpDataSource.Factory(playerClient)
             .setUserAgent(userAgent)
-        val mediaSourceFactory = DefaultMediaSourceFactory(context)
+        val dataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        val subtitleParserFactory = IptvSubtitleParserFactory()
+        val extractorsFactory = IptvExtractorsFactory(subtitleParserFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(context, extractorsFactory)
             .setDataSourceFactory(dataSourceFactory)
+            .setSubtitleParserFactory(subtitleParserFactory)
 
         val (minBuf, maxBuf, playBuf, rebuf) = when (bufferPreset) {
             "fast" -> listOf(5_000, 20_000, 1_000, 2_000)
@@ -163,26 +180,77 @@ class IptvPlayerController @Inject constructor(
         resumePositionMs: Long = 0L,
     ) {
         currentStreamUrl = streamUrl
+        activeExternalSubtitle = null
         val player = getOrCreatePlayer()
+        val mediaItem = buildMediaItem(streamUrl, externalSubtitle = null)
+
+        _state.update {
+            it.copy(
+                isBuffering = true,
+                errorMessage = null,
+                activeExternalSubtitle = null,
+                subtitleDiagnostics = emptyList(),
+            )
+        }
+        player.setMediaItem(mediaItem)
+        if (resumePositionMs > 0L) {
+            player.seekTo(resumePositionMs)
+        }
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun attachExternalSubtitle(
+        track: ExternalSubtitleTrack,
+    ) {
+        val streamUrl = currentStreamUrl ?: return
+        val player = exoPlayer ?: return
+        val resumePosMs = player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = player.playWhenReady
+
+        activeExternalSubtitle = track
+        _state.update {
+            it.copy(
+                isBuffering = true,
+                activeExternalSubtitle = track,
+            )
+        }
+
+        val builder = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        if (!track.language.isNullOrBlank()) {
+            builder.setPreferredTextLanguage(track.language)
+        }
+        player.trackSelectionParameters = builder.build()
+
+        player.setMediaItem(buildMediaItem(streamUrl, track), resumePosMs)
+        player.prepare()
+        player.playWhenReady = wasPlaying
+    }
+
+    private fun buildMediaItem(
+        streamUrl: String,
+        externalSubtitle: ExternalSubtitleTrack?,
+    ): MediaItem {
         val mimeType = inferMimeType(streamUrl)
         val mediaItemBuilder = MediaItem.Builder()
             .setUri(Uri.parse(streamUrl))
         if (mimeType != null) {
             mediaItemBuilder.setMimeType(mimeType)
         }
-
-        _state.update {
-            it.copy(
-                isBuffering = true,
-                errorMessage = null,
-            )
+        if (externalSubtitle != null) {
+            val subConfig = MediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
+                .setId(externalSubtitle.id)
+                .setMimeType(externalSubtitle.mimeType)
+                .setLanguage(externalSubtitle.language)
+                .setLabel(externalSubtitle.label)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .setRoleFlags(C.ROLE_FLAG_SUBTITLE)
+                .build()
+            mediaItemBuilder.setSubtitleConfigurations(listOf(subConfig))
         }
-        player.setMediaItem(mediaItemBuilder.build())
-        if (resumePositionMs > 0L) {
-            player.seekTo(resumePositionMs)
-        }
-        player.prepare()
-        player.playWhenReady = true
+        return mediaItemBuilder.build()
     }
 
     fun togglePlayPause() {
@@ -260,6 +328,11 @@ class IptvPlayerController @Inject constructor(
         val host = currentStreamUrl?.let { runCatching { Uri.parse(it).host }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
             ?: "--"
+        val currentState = _state.value
+        val subtitlesSummary = buildSubtitlesSummary(
+            diagnostics = currentState.subtitleDiagnostics,
+            external = activeExternalSubtitle,
+        )
 
         _state.update {
             it.copy(
@@ -272,6 +345,7 @@ class IptvPlayerController @Inject constructor(
                     videoBitrate = videoBitrate,
                     audioCodec = audioCodec,
                     audioFormat = audioFormat,
+                    subtitlesSummary = subtitlesSummary,
                     bufferedAheadSec = bufferedAheadSec,
                     bufferedPercent = player.bufferedPercentage,
                     droppedFrames = dropped,
@@ -309,6 +383,7 @@ class IptvPlayerController @Inject constructor(
     fun selectSubtitleTrack(option: MediaTrackOption?) {
         val player = exoPlayer ?: return
         val builder = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
         if (option == null) {
             builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
         } else {
@@ -372,6 +447,7 @@ class IptvPlayerController @Inject constructor(
                 ?.any { it.type == C.TRACK_TYPE_VIDEO } == true
             val audio = extractTracks(tracks, C.TRACK_TYPE_AUDIO)
             val subtitles = extractTracks(tracks, C.TRACK_TYPE_TEXT)
+            val diagnostics = extractSubtitleDiagnostics(tracks)
             val subsDisabled = subtitles.none { it.isSelected }
             _state.update {
                 it.copy(
@@ -380,6 +456,10 @@ class IptvPlayerController @Inject constructor(
                     audioTracks = audio,
                     subtitleTracks = subtitles,
                     subtitlesDisabled = subsDisabled,
+                    subtitleDiagnostics = diagnostics,
+                    nerdStats = it.nerdStats.copy(
+                        subtitlesSummary = buildSubtitlesSummary(diagnostics, activeExternalSubtitle),
+                    ),
                 )
             }
         }
@@ -459,6 +539,49 @@ class IptvPlayerController @Inject constructor(
             }
         }
         return result
+    }
+
+    private fun extractSubtitleDiagnostics(tracks: Tracks): List<String> {
+        val entries = mutableListOf<String>()
+        tracks.groups.forEach { group ->
+            if (group.type == C.TRACK_TYPE_TEXT) {
+                for (trackIdx in 0 until group.length) {
+                    val format = group.getTrackFormat(trackIdx)
+                    val supported = group.isTrackSupported(trackIdx)
+                    val selected = group.isTrackSelected(trackIdx)
+                    val lang = format.language?.takeIf { it.isNotBlank() } ?: "und"
+                    val codec = format.codecs?.takeIf { it.isNotBlank() }
+                        ?: format.sampleMimeType
+                        ?: "unknown"
+                    val shortCodec = codec.substringAfter('/')
+                    val status = when {
+                        selected -> "*"
+                        supported -> ""
+                        else -> " [unsupported]"
+                    }
+                    val labelPart = format.label?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
+                    entries.add("$lang ($shortCodec)$labelPart$status")
+                }
+            }
+        }
+        return entries
+    }
+
+    private fun buildSubtitlesSummary(
+        diagnostics: List<String>,
+        external: ExternalSubtitleTrack?,
+    ): String {
+        val all = buildList {
+            addAll(diagnostics)
+            if (external != null && diagnostics.none { it.contains(external.label) }) {
+                add("${external.language ?: "ext"} (${external.label}) [ext]")
+            }
+        }
+        return if (all.isEmpty()) {
+            "--"
+        } else {
+            "${all.size}: ${all.joinToString(", ")}"
+        }
     }
 
     private fun inferMimeType(url: String): String? {
