@@ -41,8 +41,11 @@ fun Context.systemDefaultLocale(): Locale {
     }
 }
 
-fun Context.withAppLocale(locale: Locale): Pair<Context, Configuration> {
-    val config = Configuration(resources.configuration)
+fun Context.withAppLocale(
+    locale: Locale,
+    baseConfiguration: Configuration = resources.configuration,
+): Pair<Context, Configuration> {
+    val config = Configuration(baseConfiguration)
     config.setLocale(locale)
     val localizedResources = createConfigurationContext(config).resources
     val wrappedContext = object : ContextWrapper(this) {
