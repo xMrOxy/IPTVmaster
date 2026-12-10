@@ -1,5 +1,6 @@
 package com.iptvmaster.app.ui.home
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,8 +91,8 @@ fun HomeScreen(
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val isTv = LocalIsTv.current
     val appLocale = LocalAppLocale.current
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isWide = isTv || screenWidthDp >= 600
+    val config = LocalConfiguration.current
+    val isWide = isTv || config.screenWidthDp >= 500 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     if (profile == null) {
         EmptyState(
@@ -221,8 +223,9 @@ fun HomeScreen(
                     modifier = Modifier
                         .widthIn(max = 980.dp)
                         .fillMaxWidth()
-                        .height(250.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        .heightIn(max = 250.dp)
+                        .fillMaxHeight(0.85f),
+                    horizontalArrangement = Arrangement.spacedBy(if (config.screenWidthDp >= 900) 20.dp else 14.dp),
                 ) {
                     DashboardHeroCard(
                         title = stringResource(R.string.home_section_live),
@@ -301,13 +304,11 @@ fun HomeScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.78f),
             )
-            if (isWide) {
-                Text(
-                    text = "IPTVmaster • v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-            }
+            Text(
+                text = "IPTVmaster • v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+            )
             Text(
                 text = if (isWide) {
                     stringResource(R.string.home_profile_label, currentProfile.name)

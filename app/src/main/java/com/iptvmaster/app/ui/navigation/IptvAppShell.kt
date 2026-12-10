@@ -100,10 +100,11 @@ fun IptvAppShell(
     val hasActiveProfile by appShellViewModel.hasActiveProfile.collectAsStateWithLifecycle()
     val appLanguage by appShellViewModel.appLanguage.collectAsStateWithLifecycle()
     val baseContext = LocalContext.current
+    val baseConfig = LocalConfiguration.current
     val systemLocale = remember(baseContext) { baseContext.systemDefaultLocale() }
     val targetLocale = remember(appLanguage, systemLocale) { appLanguage.resolveLocale(systemLocale) }
-    val (localizedContext, localizedConfig) = remember(baseContext, targetLocale) {
-        baseContext.withAppLocale(targetLocale)
+    val (localizedContext, localizedConfig) = remember(baseContext, baseConfig, targetLocale) {
+        baseContext.withAppLocale(targetLocale, baseConfig)
     }
 
     var minSplashElapsed by remember { mutableStateOf(false) }

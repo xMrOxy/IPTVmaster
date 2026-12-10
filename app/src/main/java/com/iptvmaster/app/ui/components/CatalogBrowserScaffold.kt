@@ -1,5 +1,6 @@
 package com.iptvmaster.app.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,8 +74,9 @@ fun CatalogBrowserScaffold(
 ) {
     val isTv = LocalIsTv.current
     val appLocale = LocalAppLocale.current
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isWide = isTv || screenWidthDp >= 600
+    val config = LocalConfiguration.current
+    val isWide = isTv || config.screenWidthDp >= 500 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val sidebarWidth = if (isTv || config.screenWidthDp >= 900) 230.dp else 180.dp
     val selectedCategoryName = when {
         isFavoritesSelected -> stringResource(R.string.catalog_selected_favorites)
         isContinueWatchingSelected -> stringResource(R.string.catalog_selected_continue)
@@ -184,7 +186,7 @@ fun CatalogBrowserScaffold(
             Row(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     modifier = Modifier
-                        .width(230.dp)
+                        .width(sidebarWidth)
                         .fillMaxHeight()
                         .background(SidebarBg),
                     contentPadding = PaddingValues(vertical = 8.dp),
