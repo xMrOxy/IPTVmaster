@@ -6,6 +6,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.player.IptvPlayerController
 import com.iptvmaster.app.core.player.MediaTrackOption
+import com.iptvmaster.app.core.player.OnlineSubtitleCandidate
+import com.iptvmaster.app.core.player.OnlineSubtitleService
 import com.iptvmaster.app.core.player.PipManager
 import com.iptvmaster.app.core.player.PlayerState
 import com.iptvmaster.app.domain.model.MediaType
@@ -16,18 +18,37 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+data class OnlineSubtitleUiState(
+    val query: String = "",
+    val season: Int = 1,
+    val episode: Int = 1,
+    val languageFilter: String? = null,
+    val isSearching: Boolean = false,
+    val downloadingCandidateId: String? = null,
+    val matchedTitle: String? = null,
+    val matchedYear: String? = null,
+    val results: List<OnlineSubtitleCandidate> = emptyList(),
+    val errorMessage: String? = null,
+    val hasSearched: Boolean = false,
+)
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val playerController: IptvPlayerController,
+    private val onlineSubtitleService: OnlineSubtitleService,
     private val userLibraryRepository: UserLibraryRepository,
     private val pipManager: PipManager,
-    userPreferencesDataStore: UserPreferencesDataStore,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
 
     val playerState: StateFlow<PlayerState> = playerController.state
@@ -36,6 +57,10 @@ class PlayerViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferencesDataStore.DEFAULT_ASPECT_RATIO)
     val seekStepSeconds: StateFlow<Int> = userPreferencesDataStore.seekStepSeconds
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesDataStore.DEFAULT_SEEK_STEP_SECONDS)
+
+    private val _onlineSubtitleState = MutableStateFlow(OnlineSubtitleUiState())
+    val onlineSubtitleState: StateFlow<OnlineSubtitleUiState> = _onlineSubtitleState.asStateFlow()
+    private var subtitleSearchJob: Job? = null
 
     private var currentRequest: PlaybackRequest? = null
     private var progressJob: Job? = null
@@ -131,6 +156,106 @@ class PlayerViewModel @Inject constructor(
                     saveProgressNow()
                 }
             }
+        }
+    }
+
+    fun openOnlineSubtitleSearch(request: PlaybackRequest) {
+        val cleaned = OnlineSubtitleService.cleanTitleQuery(request.title)
+        val initialQuery = cleaned.title.ifBlank { request.title }
+        val seasonEpisode = OnlineSubtitleService.parseSeasonEpisode(request.subtitle, request.title)
+        _onlineSubtitleState.value = OnlineSubtitleUiState(
+            query = initialQuery,
+            season = seasonEpisode?.first ?: 1,
+            episode = seasonEpisode?.second ?: 1,
+            languageFilter = _onlineSubtitleState.value.languageFilter,
+        )
+        searchOnlineSubtitles(request.contentType)
+    }
+
+    fun updateOnlineSubtitleQuery(query: String) {
+        _onlineSubtitleState.update { it.copy(query = query) }
+    }
+
+    fun updateOnlineSubtitleSeason(season: Int) {
+        _onlineSubtitleState.update { it.copy(season = season.coerceAtLeast(1)) }
+    }
+
+    fun updateOnlineSubtitleEpisode(episode: Int) {
+        _onlineSubtitleState.update { it.copy(episode = episode.coerceAtLeast(1)) }
+    }
+
+    fun setOnlineSubtitleLanguageFilter(languageCode: String?) {
+        _onlineSubtitleState.update { it.copy(languageFilter = languageCode) }
+    }
+
+    fun searchOnlineSubtitles(mediaType: MediaType) {
+        val current = _onlineSubtitleState.value
+        val query = current.query.trim()
+        if (query.isBlank()) return
+
+        subtitleSearchJob?.cancel()
+        subtitleSearchJob = viewModelScope.launch {
+            val preferredLang = userPreferencesDataStore.preferredSubtitleLanguage.first()
+            _onlineSubtitleState.update {
+                it.copy(
+                    isSearching = true,
+                    errorMessage = null,
+                    hasSearched = true,
+                )
+            }
+            onlineSubtitleService.searchSubtitles(
+                rawQuery = query,
+                mediaType = mediaType,
+                season = if (mediaType == MediaType.SERIES) current.season else null,
+                episode = if (mediaType == MediaType.SERIES) current.episode else null,
+                preferredLanguage = preferredLang,
+            ).onSuccess { result ->
+                _onlineSubtitleState.update {
+                    it.copy(
+                        isSearching = false,
+                        matchedTitle = result.matchedTitle,
+                        matchedYear = result.matchedYear,
+                        results = result.candidates,
+                        errorMessage = null,
+                    )
+                }
+            }.onFailure { error ->
+                _onlineSubtitleState.update {
+                    it.copy(
+                        isSearching = false,
+                        results = emptyList(),
+                        errorMessage = error.localizedMessage ?: "Subtitle search failed",
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadAndAttachOnlineSubtitle(
+        candidate: OnlineSubtitleCandidate,
+        onAttached: () -> Unit,
+    ) {
+        viewModelScope.launch {
+            _onlineSubtitleState.update {
+                it.copy(
+                    downloadingCandidateId = candidate.id,
+                    errorMessage = null,
+                )
+            }
+            onlineSubtitleService.downloadSubtitle(candidate)
+                .onSuccess { track ->
+                    playerController.attachExternalSubtitle(track)
+                    _onlineSubtitleState.update { it.copy(downloadingCandidateId = null) }
+                    onAttached()
+                }
+                .onFailure { error ->
+                    _onlineSubtitleState.update {
+                        it.copy(
+                            downloadingCandidateId = null,
+                            errorMessage = error.localizedMessage ?: "Subtitle download failed",
+                        )
+                    }
+                }
         }
     }
 

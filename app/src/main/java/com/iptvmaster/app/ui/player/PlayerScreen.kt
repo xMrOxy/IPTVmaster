@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,15 +48,19 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -80,6 +87,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -89,6 +99,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.TimestampUtils
+import com.iptvmaster.app.core.player.OnlineSubtitleCandidate
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
@@ -106,6 +117,7 @@ fun PlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val onlineSubtitleState by viewModel.onlineSubtitleState.collectAsStateWithLifecycle()
     val isInPipMode by viewModel.isInPipMode.collectAsStateWithLifecycle()
     val defaultAspectRatio by viewModel.playerAspectRatio.collectAsStateWithLifecycle()
     val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
@@ -116,6 +128,7 @@ fun PlayerScreen(
     var showVideoQualityDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
     var showSubtitleDialog by remember { mutableStateOf(false) }
+    var showOnlineSubtitleDialog by remember { mutableStateOf(false) }
     var showAspectRatioDialog by remember { mutableStateOf(false) }
     var showNerdStatsDialog by remember { mutableStateOf(false) }
     var aspectRatioOverride by remember { mutableStateOf<String?>(null) }
@@ -126,7 +139,13 @@ fun PlayerScreen(
     val playPauseFocusRequester = remember { FocusRequester() }
     val settingsButtonFocusRequester = remember { FocusRequester() }
 
-    val anyDialogOpen = showPlayerMenuDialog || showVideoQualityDialog || showAudioDialog || showSubtitleDialog || showAspectRatioDialog || showNerdStatsDialog
+    val anyDialogOpen = showPlayerMenuDialog ||
+        showVideoQualityDialog ||
+        showAudioDialog ||
+        showSubtitleDialog ||
+        showOnlineSubtitleDialog ||
+        showAspectRatioDialog ||
+        showNerdStatsDialog
 
     val isLivePaused = request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering
     val overlayVisible = (controlsVisible || isLivePaused) && !isInPipMode
@@ -172,6 +191,10 @@ fun PlayerScreen(
             showAudioDialog -> {
                 showAudioDialog = false
                 showPlayerMenuDialog = true
+            }
+            showOnlineSubtitleDialog -> {
+                showOnlineSubtitleDialog = false
+                showSubtitleDialog = true
             }
             showSubtitleDialog -> {
                 showSubtitleDialog = false
@@ -599,6 +622,12 @@ fun PlayerScreen(
         SubtitleSelectionDialog(
             subtitlesDisabled = playerState.subtitlesDisabled,
             subtitleTracks = playerState.subtitleTracks,
+            canSearchOnline = request.contentType != MediaType.LIVE,
+            onSearchOnline = {
+                showSubtitleDialog = false
+                viewModel.openOnlineSubtitleSearch(request)
+                showOnlineSubtitleDialog = true
+            },
             onSelectTrack = { track ->
                 viewModel.selectSubtitleTrack(track)
                 showSubtitleDialog = false
@@ -607,6 +636,29 @@ fun PlayerScreen(
             onDismiss = {
                 showSubtitleDialog = false
                 showPlayerMenuDialog = true
+            },
+        )
+    }
+
+    if (showOnlineSubtitleDialog) {
+        OnlineSubtitleSearchDialog(
+            state = onlineSubtitleState,
+            isSeries = request.contentType == MediaType.SERIES,
+            onQueryChange = viewModel::updateOnlineSubtitleQuery,
+            onSeasonChange = viewModel::updateOnlineSubtitleSeason,
+            onEpisodeChange = viewModel::updateOnlineSubtitleEpisode,
+            onFilterLanguage = viewModel::setOnlineSubtitleLanguageFilter,
+            onSearch = { viewModel.searchOnlineSubtitles(request.contentType) },
+            onSelectCandidate = { candidate ->
+                viewModel.downloadAndAttachOnlineSubtitle(candidate) {
+                    showOnlineSubtitleDialog = false
+                    showSubtitleDialog = false
+                    runCatching { settingsButtonFocusRequester.requestFocus() }
+                }
+            },
+            onDismiss = {
+                showOnlineSubtitleDialog = false
+                showSubtitleDialog = true
             },
         )
     }
@@ -747,6 +799,8 @@ private fun AudioSettingsDialog(
 private fun SubtitleSelectionDialog(
     subtitlesDisabled: Boolean,
     subtitleTracks: List<com.iptvmaster.app.core.player.MediaTrackOption>,
+    canSearchOnline: Boolean,
+    onSearchOnline: () -> Unit,
     onSelectTrack: (com.iptvmaster.app.core.player.MediaTrackOption?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -777,12 +831,314 @@ private fun SubtitleSelectionDialog(
                         onClick = { onSelectTrack(track) },
                     )
                 }
+                if (canSearchOnline) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    var searchFocused by remember { mutableStateOf(false) }
+                    OutlinedButton(
+                        onClick = onSearchOnline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { searchFocused = it.isFocused }
+                            .then(
+                                if (searchFocused) {
+                                    Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.player_subtitles_search_online))
+                    }
+                }
             }
         },
         confirmButton = {
             DialogCloseButton(onClick = onDismiss)
         },
     )
+}
+
+@kotlin.OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OnlineSubtitleSearchDialog(
+    state: OnlineSubtitleUiState,
+    isSeries: Boolean,
+    onQueryChange: (String) -> Unit,
+    onSeasonChange: (Int) -> Unit,
+    onEpisodeChange: (Int) -> Unit,
+    onFilterLanguage: (String?) -> Unit,
+    onSearch: () -> Unit,
+    onSelectCandidate: (OnlineSubtitleCandidate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val searchBtnFocusRequester = remember { FocusRequester() }
+    val firstResultFocusRequester = remember { FocusRequester() }
+
+    val filteredResults = remember(state.results, state.languageFilter) {
+        val filter = state.languageFilter
+        if (filter == null) {
+            state.results
+        } else {
+            state.results.filter { it.languageCode1 == filter }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(60L)
+        runCatching { searchBtnFocusRequester.requestFocus() }
+    }
+
+    LaunchedEffect(filteredResults.size, state.isSearching) {
+        if (!state.isSearching && filteredResults.isNotEmpty()) {
+            delay(60L)
+            runCatching { firstResultFocusRequester.requestFocus() }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_subtitles_online_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = onQueryChange,
+                        label = { Text(stringResource(R.string.player_subtitles_query_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    var btnFocused by remember { mutableStateOf(false) }
+                    Button(
+                        onClick = onSearch,
+                        enabled = !state.isSearching && state.query.isNotBlank(),
+                        modifier = Modifier
+                            .focusRequester(searchBtnFocusRequester)
+                            .onFocusChanged { btnFocused = it.isFocused }
+                            .then(
+                                if (btnFocused) {
+                                    Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        Text(stringResource(R.string.player_subtitles_search_action))
+                    }
+                }
+
+                if (isSeries) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StepperChip(
+                            label = "${stringResource(R.string.player_subtitles_season)} ${state.season}",
+                            onDecrement = { onSeasonChange(state.season - 1) },
+                            onIncrement = { onSeasonChange(state.season + 1) },
+                        )
+                        StepperChip(
+                            label = "${stringResource(R.string.player_subtitles_episode)} ${state.episode}",
+                            onDecrement = { onEpisodeChange(state.episode - 1) },
+                            onIncrement = { onEpisodeChange(state.episode + 1) },
+                        )
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val filters = listOf(
+                        null to stringResource(R.string.player_subtitles_filter_all),
+                        "it" to stringResource(R.string.player_subtitles_filter_it),
+                        "en" to stringResource(R.string.player_subtitles_filter_en),
+                    )
+                    filters.forEach { (code, label) ->
+                        val selected = state.languageFilter == code
+                        var focused by remember { mutableStateOf(false) }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            },
+                            border = if (focused) {
+                                BorderStroke(2.dp, IptvFocusBorder)
+                            } else if (selected) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .onFocusChanged { focused = it.isFocused }
+                                .clickable { onFilterLanguage(code) },
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+
+                state.matchedTitle?.let { title ->
+                    val display = if (state.matchedYear.isNullOrBlank()) title else "$title (${state.matchedYear})"
+                    Text(
+                        text = stringResource(R.string.player_subtitles_matched, display),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                when {
+                    state.isSearching -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.width(20.dp))
+                            Text(
+                                text = stringResource(R.string.player_subtitles_searching),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                    state.downloadingCandidateId != null -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.width(20.dp))
+                            Text(
+                                text = stringResource(R.string.player_subtitles_downloading),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                    state.errorMessage != null -> {
+                        Text(
+                            text = state.errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    state.hasSearched && filteredResults.isEmpty() -> {
+                        Text(
+                            text = stringResource(R.string.player_subtitles_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    else -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            filteredResults.forEachIndexed { idx, candidate ->
+                                var focused by remember { mutableStateOf(false) }
+                                val rowMod = if (idx == 0) {
+                                    Modifier.focusRequester(firstResultFocusRequester)
+                                } else {
+                                    Modifier
+                                }
+                                Row(
+                                    modifier = rowMod
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .then(
+                                            if (focused) {
+                                                Modifier
+                                                    .background(IptvFocusGlow.copy(alpha = 0.20f))
+                                                    .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .onFocusChanged { focused = it.isFocused }
+                                        .clickable { onSelectCandidate(candidate) }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${candidate.languageLabel} • ${candidate.formatLabel}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = candidate.fileName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            DialogCloseButton(onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun StepperChip(
+    label: String,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        var decFocused by remember { mutableStateOf(false) }
+        var incFocused by remember { mutableStateOf(false) }
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = if (decFocused) BorderStroke(2.dp, IptvFocusBorder) else null,
+            modifier = Modifier
+                .onFocusChanged { decFocused = it.isFocused }
+                .clickable(onClick = onDecrement),
+        ) {
+            Text("-", modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = if (incFocused) BorderStroke(2.dp, IptvFocusBorder) else null,
+            modifier = Modifier
+                .onFocusChanged { incFocused = it.isFocused }
+                .clickable(onClick = onIncrement),
+        ) {
+            Text("+", modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+    }
 }
 
 @Composable
@@ -1052,6 +1408,7 @@ private fun NerdStatsDialog(
         "Dropped Frames" to stats.droppedFrames.toString(),
         "Audio Codec" to stats.audioCodec,
         "Audio Format" to stats.audioFormat,
+        stringResource(R.string.player_info_subtitles_label) to stats.subtitlesSummary,
         "Buffer Ahead" to "${stats.bufferedAheadSec} (${stats.bufferedPercent}%)",
         "Buffer Preset" to stats.bufferPreset,
         "Stream Host" to stats.streamHost,
@@ -1082,6 +1439,8 @@ private fun NerdStatsDialog(
                             text = value,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 }

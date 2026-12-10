@@ -280,4 +280,18 @@
     <string name="player_video_quality_auto">Auto</string>
     <string name="player_info_title">Info (Stats for Nerds)</string>
     <string name="player_info_subtitle">Resolution, codec, bitrate, buffer &amp; network</string>
+    <string name="player_info_subtitles_label">Subtitle Tracks</string>
+    <string name="player_subtitles_search_online">Search subtitles online</string>
+    <string name="player_subtitles_online_title">Online subtitles</string>
+    <string name="player_subtitles_query_label">Title or IMDb ID (tt...)</string>
+    <string name="player_subtitles_search_action">Search</string>
+    <string name="player_subtitles_season">Season</string>
+    <string name="player_subtitles_episode">Episode</string>
+    <string name="player_subtitles_filter_all">All</string>
+    <string name="player_subtitles_filter_it">Italian</string>
+    <string name="player_subtitles_filter_en">English</string>
+    <string name="player_subtitles_matched">Matched: %1$s</string>
+    <string name="player_subtitles_searching">Searching subtitles…</string>
+    <string name="player_subtitles_empty">No subtitles found for this title.</string>
+    <string name="player_subtitles_downloading">Downloading subtitle…</string>
 </resources>
