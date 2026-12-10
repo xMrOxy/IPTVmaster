@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +69,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +96,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
@@ -897,200 +903,257 @@ private fun OnlineSubtitleSearchDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.player_subtitles_online_title)) },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .widthIn(max = 780.dp)
+                .fillMaxHeight(0.86f),
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Compact header row (title + matched IMDb + close button)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = onQueryChange,
-                        label = { Text(stringResource(R.string.player_subtitles_query_label)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    Row(
                         modifier = Modifier.weight(1f),
-                    )
-                    var btnFocused by remember { mutableStateOf(false) }
-                    Button(
-                        onClick = onSearch,
-                        enabled = !state.isSearching && state.query.isNotBlank(),
-                        modifier = Modifier
-                            .focusRequester(searchBtnFocusRequester)
-                            .onFocusChanged { btnFocused = it.isFocused }
-                            .then(
-                                if (btnFocused) {
-                                    Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.player_subtitles_search_action))
-                    }
-                }
-
-                if (isSeries) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        StepperChip(
-                            label = "${stringResource(R.string.player_subtitles_season)} ${state.season}",
-                            onDecrement = { onSeasonChange(state.season - 1) },
-                            onIncrement = { onSeasonChange(state.season + 1) },
+                        Text(
+                            text = stringResource(R.string.player_subtitles_online_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        StepperChip(
-                            label = "${stringResource(R.string.player_subtitles_episode)} ${state.episode}",
-                            onDecrement = { onEpisodeChange(state.episode - 1) },
-                            onIncrement = { onEpisodeChange(state.episode + 1) },
-                        )
-                    }
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val filters = listOf(
-                        null to stringResource(R.string.player_subtitles_filter_all),
-                        "it" to stringResource(R.string.player_subtitles_filter_it),
-                        "en" to stringResource(R.string.player_subtitles_filter_en),
-                    )
-                    filters.forEach { (code, label) ->
-                        val selected = state.languageFilter == code
-                        var focused by remember { mutableStateOf(false) }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            },
-                            border = if (focused) {
-                                BorderStroke(2.dp, IptvFocusBorder)
-                            } else if (selected) {
-                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                null
-                            },
-                            modifier = Modifier
-                                .onFocusChanged { focused = it.isFocused }
-                                .clickable { onFilterLanguage(code) },
-                        ) {
+                        state.matchedTitle?.let { title ->
+                            val display = if (state.matchedYear.isNullOrBlank()) title else "$title (${state.matchedYear})"
                             Text(
-                                text = label,
+                                text = stringResource(R.string.player_subtitles_matched, display),
                                 style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
+                    DialogCloseButton(onClick = onDismiss)
                 }
 
-                state.matchedTitle?.let { title ->
-                    val display = if (state.matchedYear.isNullOrBlank()) title else "$title (${state.matchedYear})"
-                    Text(
-                        text = stringResource(R.string.player_subtitles_matched, display),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                HorizontalDivider()
 
-                when {
-                    state.isSearching -> {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.width(20.dp))
-                            Text(
-                                text = stringResource(R.string.player_subtitles_searching),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                    state.downloadingCandidateId != null -> {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.width(20.dp))
-                            Text(
-                                text = stringResource(R.string.player_subtitles_downloading),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                    state.errorMessage != null -> {
-                        Text(
-                            text = state.errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                // Two-column landscape layout: controls on left, full-height results list on right
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // Left column: Search input, season/episode steppers, language filters
+                    Column(
+                        modifier = Modifier
+                            .weight(0.42f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = state.query,
+                            onValueChange = onQueryChange,
+                            label = { Text(stringResource(R.string.player_subtitles_query_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                    }
-                    state.hasSearched && filteredResults.isEmpty() -> {
-                        Text(
-                            text = stringResource(R.string.player_subtitles_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    else -> {
-                        Column(
+
+                        var btnFocused by remember { mutableStateOf(false) }
+                        Button(
+                            onClick = onSearch,
+                            enabled = !state.isSearching && state.query.isNotBlank(),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 240.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .focusRequester(searchBtnFocusRequester)
+                                .onFocusChanged { btnFocused = it.isFocused }
+                                .then(
+                                    if (btnFocused) {
+                                        Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
-                            filteredResults.forEachIndexed { idx, candidate ->
+                            Icon(Icons.Default.Search, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.player_subtitles_search_action))
+                        }
+
+                        if (isSeries) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StepperChip(
+                                    label = "${stringResource(R.string.player_subtitles_season)} ${state.season}",
+                                    onDecrement = { onSeasonChange(state.season - 1) },
+                                    onIncrement = { onSeasonChange(state.season + 1) },
+                                )
+                                StepperChip(
+                                    label = "${stringResource(R.string.player_subtitles_episode)} ${state.episode}",
+                                    onDecrement = { onEpisodeChange(state.episode - 1) },
+                                    onIncrement = { onEpisodeChange(state.episode + 1) },
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val filters = listOf(
+                                null to stringResource(R.string.player_subtitles_filter_all),
+                                "it" to stringResource(R.string.player_subtitles_filter_it),
+                                "en" to stringResource(R.string.player_subtitles_filter_en),
+                            )
+                            filters.forEach { (code, label) ->
+                                val selected = state.languageFilter == code
                                 var focused by remember { mutableStateOf(false) }
-                                val rowMod = if (idx == 0) {
-                                    Modifier.focusRequester(firstResultFocusRequester)
-                                } else {
-                                    Modifier
-                                }
-                                Row(
-                                    modifier = rowMod
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .then(
-                                            if (focused) {
-                                                Modifier
-                                                    .background(IptvFocusGlow.copy(alpha = 0.20f))
-                                                    .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    },
+                                    border = if (focused) {
+                                        BorderStroke(2.dp, IptvFocusBorder)
+                                    } else if (selected) {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        null
+                                    },
+                                    modifier = Modifier
                                         .onFocusChanged { focused = it.isFocused }
-                                        .clickable { onSelectCandidate(candidate) }
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .clickable { onFilterLanguage(code) },
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${candidate.languageLabel} • ${candidate.formatLabel}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        Text(
-                                            text = candidate.fileName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    VerticalDivider(modifier = Modifier.fillMaxHeight())
+
+                    // Right column: Full-height scrollable subtitle results list
+                    Box(
+                        modifier = Modifier
+                            .weight(0.58f)
+                            .fillMaxHeight(),
+                    ) {
+                        when {
+                            state.isSearching -> {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.align(Alignment.Center),
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.width(22.dp))
+                                    Text(
+                                        text = stringResource(R.string.player_subtitles_searching),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                            state.downloadingCandidateId != null -> {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.align(Alignment.Center),
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.width(22.dp))
+                                    Text(
+                                        text = stringResource(R.string.player_subtitles_downloading),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                            state.errorMessage != null -> {
+                                Text(
+                                    text = state.errorMessage,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            state.hasSearched && filteredResults.isEmpty() -> {
+                                Text(
+                                    text = stringResource(R.string.player_subtitles_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            else -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    itemsIndexed(filteredResults, key = { _, item -> item.id + item.url }) { idx, candidate ->
+                                        var focused by remember { mutableStateOf(false) }
+                                        val rowMod = if (idx == 0) {
+                                            Modifier.focusRequester(firstResultFocusRequester)
+                                        } else {
+                                            Modifier
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (focused) {
+                                                IptvFocusGlow.copy(alpha = 0.22f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                            },
+                                            border = if (focused) BorderStroke(2.dp, IptvFocusBorder) else null,
+                                            modifier = rowMod
+                                                .fillMaxWidth()
+                                                .onFocusChanged { focused = it.isFocused }
+                                                .clickable { onSelectCandidate(candidate) },
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Text(
+                                                    text = "${candidate.languageLabel} • ${candidate.formatLabel}",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                Text(
+                                                    text = candidate.fileName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1098,11 +1161,8 @@ private fun OnlineSubtitleSearchDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            DialogCloseButton(onClick = onDismiss)
-        },
-    )
+        }
+    }
 }
 
 @Composable
