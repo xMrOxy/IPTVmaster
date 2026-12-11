@@ -126,7 +126,7 @@ fun EpgGuideScreen(
                             } else {
                                 val offsetMs = epgOffsetMinutes * 60_000L
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm)) {
-                                    items(channelPrograms, key = { "${it.epgChannelId}_${it.startTimeMs}" }) { prog ->
+                                    items(channelPrograms, key = { it.id }) { prog ->
                                         Column(modifier = Modifier.width(220.dp)) {
                                             Text(
                                                 text = "${TimestampUtils.formatLocalTimeHm(prog.startTimeMs + offsetMs)} - ${TimestampUtils.formatLocalTimeHm(prog.endTimeMs + offsetMs)}",
