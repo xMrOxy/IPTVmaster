@@ -174,10 +174,7 @@ class LiveTvViewModel @Inject constructor(
     val favoriteChannels: StateFlow<List<Channel>> = activeProfile
         .flatMapLatest { profile ->
             if (profile == null) flowOf(emptyList())
-            else userLibraryRepository.observeFavoritesByType(profile.id, MediaType.LIVE)
-                .map { favs ->
-                    favs.mapNotNull { fav -> catalogRepository.getChannelById(profile.id, fav.contentId) }
-                }
+            else catalogRepository.observeFavoriteChannels(profile.id)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

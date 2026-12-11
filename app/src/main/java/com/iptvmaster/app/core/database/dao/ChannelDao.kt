@@ -24,6 +24,14 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE profileId = :profileId ORDER BY num ASC, name ASC LIMIT :limit")
     fun observeTop(profileId: Long, limit: Int = 20): Flow<List<ChannelEntity>>
 
+    @Query(
+        "SELECT c.* FROM channels c " +
+            "INNER JOIN favorites f ON f.profileId = c.profileId AND f.contentId = c.id AND f.contentType = 'LIVE' " +
+            "WHERE c.profileId = :profileId " +
+            "ORDER BY f.addedAtMs DESC",
+    )
+    fun observeFavoriteChannels(profileId: Long): Flow<List<ChannelEntity>>
+
     @Query("SELECT * FROM channels WHERE profileId = :profileId AND id = :channelId LIMIT 1")
     suspend fun getById(profileId: Long, channelId: Long): ChannelEntity?
 

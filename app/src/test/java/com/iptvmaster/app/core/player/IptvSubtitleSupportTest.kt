@@ -10,6 +10,8 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.test.core.app.ApplicationProvider
+import com.iptvmaster.app.core.common.DefaultDispatcherProvider
+import com.iptvmaster.app.core.datastore.PlayerPrefsSnapshot
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import io.mockk.every
 import io.mockk.mockk
@@ -152,11 +154,18 @@ class IptvSubtitleSupportTest {
         every { prefs.playerUserAgent } returns flowOf("IPTVmaster/1.0")
         every { prefs.httpTimeoutSeconds } returns flowOf(15)
         every { prefs.playerBufferPreset } returns flowOf("balanced")
-        every { prefs.videoDecoderMode } returns flowOf("auto")
-        every { prefs.preferredAudioLanguage } returns flowOf(null)
-        every { prefs.preferredSubtitleLanguage } returns flowOf(null)
-        every { prefs.subtitlesEnabled } returns flowOf(false)
-        every { prefs.defaultAudioBoostDb } returns flowOf(0)
+        every { prefs.playerPrefsSnapshot } returns flowOf(
+            PlayerPrefsSnapshot(
+                userAgent = "VLC/3.0.20",
+                timeoutSeconds = 30L,
+                bufferPreset = "balanced",
+                decoderMode = "auto",
+                preferredAudioLanguage = null,
+                preferredSubtitleLanguage = null,
+                subtitlesEnabled = false,
+                defaultAudioBoostDb = 0,
+            ),
+        )
 
         val srtFile = File(context.cacheDir, "sub_unit_test.srt")
         srtFile.writeText("1\n00:00:00,000 --> 00:00:02,000\nCiao!\n")
@@ -165,7 +174,7 @@ class IptvSubtitleSupportTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(404))
-            val controller = IptvPlayerController(context, OkHttpClient(), prefs)
+            val controller = IptvPlayerController(context, OkHttpClient(), prefs, DefaultDispatcherProvider())
             controller.play(server.url("/movie/1.mp4").toString())
             val track = ExternalSubtitleTrack(
                 id = "online:1",

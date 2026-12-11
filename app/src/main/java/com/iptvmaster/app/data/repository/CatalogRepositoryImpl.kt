@@ -347,6 +347,9 @@ class CatalogRepositoryImpl @Inject constructor(
     override fun observeTopChannels(profileId: Long, limit: Int): Flow<List<Channel>> =
         channelDao.observeTop(profileId, limit).map { list -> list.map { it.toDomain() } }
 
+    override fun observeFavoriteChannels(profileId: Long): Flow<List<Channel>> =
+        channelDao.observeFavoriteChannels(profileId).map { list -> list.map { it.toDomain() } }
+
     override suspend fun getChannelById(profileId: Long, channelId: Long): Channel? =
         withContext(dispatchers.io) {
             channelDao.getById(profileId, channelId)?.toDomain()

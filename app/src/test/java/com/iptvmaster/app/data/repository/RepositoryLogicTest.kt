@@ -283,4 +283,47 @@ class RepositoryLogicTest {
         assertEquals(1, episodes.size)
         assertEquals("http://example.com/series/dark_s01e01.mp4", episodes.single().streamUrl)
     }
+
+    @Test
+    fun `CatalogRepository Xtream sync succeeds when live and series succeed despite partial failure`() = runTest {
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        val profileId = database.profileDao().insert(
+            ProfileEntity(
+                name = "Xtream Demo",
+                type = ProfileType.XTREAM.name,
+                serverUrl = serverUrl,
+                username = "u",
+                password = "p",
+            ),
+        )
+        val catalogRepo = CatalogRepositoryImpl(
+            profileDao = database.profileDao(),
+            categoryDao = database.categoryDao(),
+            channelDao = database.channelDao(),
+            vodDao = database.vodDao(),
+            seriesDao = database.seriesDao(),
+            episodeDao = database.episodeDao(),
+            apiService = apiService,
+            m3uParser = M3uParser(),
+            preferences = preferences,
+            json = NetworkClientFactory.createJson(),
+            dispatchers = testDispatchers,
+        )
+
+        // 3 category calls
+        mockWebServer.enqueue(MockResponse().setBody("""[{"category_id":"1","category_name":"News"}]"""))
+        mockWebServer.enqueue(MockResponse().setBody("""[]"""))
+        mockWebServer.enqueue(MockResponse().setBody("""[{"category_id":"2","category_name":"Drama"}]"""))
+        // live streams
+        mockWebServer.enqueue(MockResponse().setBody("""[{"num":1,"name":"Rai 1","stream_id":10,"category_id":"1"}]"""))
+        // vod streams fail all 3 retry attempts
+        repeat(3) { mockWebServer.enqueue(MockResponse().setResponseCode(500)) }
+        // series streams succeed
+        mockWebServer.enqueue(MockResponse().setBody("""[{"num":1,"name":"Dark","series_id":20,"category_id":"2"}]"""))
+
+        val res = catalogRepo.syncProfile(profileId)
+        assertTrue(res is AppResult.Success)
+        assertEquals(listOf("Rai 1"), catalogRepo.observeTopChannels(profileId).first().map { it.name })
+        assertEquals(listOf("Dark"), catalogRepo.observeTopSeries(profileId).first().map { it.name })
+    }
 }
