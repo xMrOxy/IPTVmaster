@@ -9,11 +9,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.database.AppDatabase
+import com.iptvmaster.app.core.database.entity.ChannelEntity
 import com.iptvmaster.app.core.database.entity.EpgProgramEntity
 import com.iptvmaster.app.core.database.entity.ProfileEntity
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.network.NetworkClientFactory
 import com.iptvmaster.app.core.network.XtreamApiService
+import com.iptvmaster.app.core.network.parser.M3uParser
 import com.iptvmaster.app.core.network.parser.XmltvParser
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.ProfileType
@@ -218,5 +220,67 @@ class RepositoryLogicTest {
         assertEquals(1, (ok as AppResult.Success).data)
         val programs = epgRepo.observeProgramsForChannel(profileId, "rai1.it", 0L, Long.MAX_VALUE).first()
         assertEquals(listOf("Gzip Show"), programs.map { it.title })
+    }
+
+    @Test
+    fun `CatalogRepository M3U sync preserves cache on failure and creates playable episodes for series`() = runTest {
+        val m3uUrl = mockWebServer.url("/playlist.m3u").toString()
+        val profileId = database.profileDao().insert(
+            ProfileEntity(
+                name = "M3U Demo",
+                type = ProfileType.M3U.name,
+                m3uUrl = m3uUrl,
+            ),
+        )
+        database.channelDao().insertAll(
+            listOf(
+                ChannelEntity(
+                    id = 1L,
+                    profileId = profileId,
+                    num = 1,
+                    name = "Cached Channel",
+                    streamUrl = "http://example.com/cached.m3u8",
+                    categoryId = "News",
+                ),
+            ),
+        )
+
+        val catalogRepo = CatalogRepositoryImpl(
+            profileDao = database.profileDao(),
+            categoryDao = database.categoryDao(),
+            channelDao = database.channelDao(),
+            vodDao = database.vodDao(),
+            seriesDao = database.seriesDao(),
+            episodeDao = database.episodeDao(),
+            apiService = apiService,
+            m3uParser = M3uParser(),
+            preferences = preferences,
+            json = NetworkClientFactory.createJson(),
+            dispatchers = testDispatchers,
+        )
+
+        mockWebServer.enqueue(MockResponse().setResponseCode(500))
+        val failed = catalogRepo.syncProfile(profileId)
+        assertTrue(failed is AppResult.Error)
+        assertEquals(listOf("Cached Channel"), catalogRepo.observeTopChannels(profileId).first().map { it.name })
+
+        val m3uBody = """
+            #EXTM3U
+            #EXTINF:-1 group-title="Live",Rai 1
+            http://example.com/live/1.m3u8
+            #EXTINF:-1 group-title="Serie TV",Dark S01E01
+            http://example.com/series/dark_s01e01.mp4
+        """.trimIndent()
+        mockWebServer.enqueue(MockResponse().setBody(m3uBody))
+
+        val ok = catalogRepo.syncProfile(profileId)
+        assertTrue(ok is AppResult.Success)
+        val seriesList = catalogRepo.observeTopSeries(profileId).first()
+        assertEquals(1, seriesList.size)
+        val detail = catalogRepo.getSeriesDetail(profileId, seriesList.single().id)
+        assertTrue(detail is AppResult.Success)
+        val episodes = (detail as AppResult.Success).data.second
+        assertEquals(1, episodes.size)
+        assertEquals("http://example.com/series/dark_s01e01.mp4", episodes.single().streamUrl)
     }
 }
