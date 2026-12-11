@@ -1,6 +1,5 @@
 package com.iptvmaster.app.ui.navigation
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -344,10 +343,10 @@ private fun IptvNavHost(
                 contentType = parseMediaType(args.getString("contentType")),
                 contentId = args.getLong("contentId"),
                 seriesId = args.getLong("seriesId").takeIf { it > 0L },
-                title = Uri.decode(args.getString("title").orEmpty()),
-                subtitle = Uri.decode(args.getString("subtitle").orEmpty()).takeIf { it.isNotBlank() },
-                artworkUrl = Uri.decode(args.getString("artworkUrl").orEmpty()).takeIf { it.isNotBlank() },
-                streamUrl = Uri.decode(args.getString("streamUrl").orEmpty()),
+                title = args.getString("title").orEmpty(),
+                subtitle = args.getString("subtitle").orEmpty().takeIf { it.isNotBlank() },
+                artworkUrl = args.getString("artworkUrl").orEmpty().takeIf { it.isNotBlank() },
+                streamUrl = args.getString("streamUrl").orEmpty(),
                 resumePositionMs = args.getLong("resumeMs"),
             )
             PlayerScreen(
