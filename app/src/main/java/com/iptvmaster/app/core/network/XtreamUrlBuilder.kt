@@ -43,8 +43,15 @@ object XtreamUrlBuilder {
     fun playerApiUrl(serverUrl: String): String =
         "${normalizeServerBaseUrl(serverUrl)}/player_api.php"
 
-    fun xmltvUrl(serverUrl: String, username: String, password: String): String =
-        "${normalizeServerBaseUrl(serverUrl)}/xmltv.php?username=${username.trim()}&password=${password.trim()}"
+    fun xmltvUrl(serverUrl: String, username: String, password: String): String {
+        val base = normalizeServerBaseUrl(serverUrl).toHttpUrlOrNull() ?: return ""
+        return base.newBuilder()
+            .addPathSegment("xmltv.php")
+            .addQueryParameter("username", username.trim())
+            .addQueryParameter("password", password.trim())
+            .build()
+            .toString()
+    }
 
     fun liveStreamUrl(
         serverUrl: String,
@@ -52,10 +59,7 @@ object XtreamUrlBuilder {
         password: String,
         streamId: Long,
         extension: String = "m3u8",
-    ): String {
-        val ext = extension.trim().trimStart('.').ifEmpty { "m3u8" }
-        return "${normalizeServerBaseUrl(serverUrl)}/live/${username.trim()}/${password.trim()}/$streamId.$ext"
-    }
+    ): String = buildMediaUrl(serverUrl, "live", username, password, streamId, extension, "m3u8")
 
     fun vodStreamUrl(
         serverUrl: String,
@@ -63,10 +67,7 @@ object XtreamUrlBuilder {
         password: String,
         streamId: Long,
         extension: String = "mp4",
-    ): String {
-        val ext = extension.trim().trimStart('.').ifEmpty { "mp4" }
-        return "${normalizeServerBaseUrl(serverUrl)}/movie/${username.trim()}/${password.trim()}/$streamId.$ext"
-    }
+    ): String = buildMediaUrl(serverUrl, "movie", username, password, streamId, extension, "mp4")
 
     fun seriesEpisodeUrl(
         serverUrl: String,
@@ -74,8 +75,25 @@ object XtreamUrlBuilder {
         password: String,
         episodeId: Long,
         extension: String = "mp4",
+    ): String = buildMediaUrl(serverUrl, "series", username, password, episodeId, extension, "mp4")
+
+    private fun buildMediaUrl(
+        serverUrl: String,
+        kind: String,
+        username: String,
+        password: String,
+        id: Long,
+        extension: String,
+        defaultExtension: String,
     ): String {
-        val ext = extension.trim().trimStart('.').ifEmpty { "mp4" }
-        return "${normalizeServerBaseUrl(serverUrl)}/series/${username.trim()}/${password.trim()}/$episodeId.$ext"
+        val base = normalizeServerBaseUrl(serverUrl).toHttpUrlOrNull() ?: return ""
+        val ext = extension.trim().trimStart('.').ifEmpty { defaultExtension }
+        return base.newBuilder()
+            .addPathSegment(kind)
+            .addPathSegment(username.trim())
+            .addPathSegment(password.trim())
+            .addPathSegment("$id.$ext")
+            .build()
+            .toString()
     }
 }
