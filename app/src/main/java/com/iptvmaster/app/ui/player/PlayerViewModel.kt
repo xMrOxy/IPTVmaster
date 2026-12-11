@@ -3,6 +3,7 @@ package com.iptvmaster.app.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.player.IptvPlayerController
 import com.iptvmaster.app.core.player.MediaTrackOption
@@ -16,7 +17,9 @@ import com.iptvmaster.app.domain.model.WatchHistoryItem
 import com.iptvmaster.app.domain.repository.UserLibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,7 +52,11 @@ class PlayerViewModel @Inject constructor(
     private val userLibraryRepository: UserLibraryRepository,
     private val pipManager: PipManager,
     private val userPreferencesDataStore: UserPreferencesDataStore,
+    dispatchers: DispatcherProvider,
 ) : ViewModel() {
+
+    // Outlives viewModelScope so final watch-progress writes in onCleared() are not cancelled.
+    private val persistScope = CoroutineScope(SupervisorJob() + dispatchers.io)
 
     val playerState: StateFlow<PlayerState> = playerController.state
     val isInPipMode: StateFlow<Boolean> = pipManager.isInPipMode
@@ -125,7 +132,7 @@ class PlayerViewModel @Inject constructor(
         val st = playerController.state.value
         if (st.currentPositionMs <= 0L) return
 
-        viewModelScope.launch {
+        persistScope.launch {
             userLibraryRepository.saveWatchProgress(
                 WatchHistoryItem(
                     profileId = req.profileId,
