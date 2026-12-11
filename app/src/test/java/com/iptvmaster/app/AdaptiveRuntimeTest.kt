@@ -2,6 +2,7 @@ package com.iptvmaster.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -64,5 +65,11 @@ class AdaptiveRuntimeTest {
         )
         assertTrue(launcherActivities.any { it.activityInfo.name == MainActivity::class.java.name })
         assertTrue(leanbackActivities.any { it.activityInfo.name == MainActivity::class.java.name })
+    }
+
+    @Test
+    fun manifest_disablesCloudBackupForLocalCredentials() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
     }
 }
