@@ -45,17 +45,5 @@ sealed class Route(val route: String) {
     }
 }
 
-enum class TopLevelDestination(
-    val route: String,
-    val label: String,
-) {
-    HOME(Route.Home.route, "Home"),
-    LIVE(Route.LiveTv.route, "Live TV"),
-    VOD(Route.Vod.route, "Film"),
-    SERIES(Route.Series.route, "Serie TV"),
-    EPG(Route.Epg.route, "Guida EPG"),
-    SEARCH(Route.Search.route, "Cerca"),
-}
-
 fun parseMediaType(raw: String?): MediaType =
     runCatching { MediaType.valueOf(raw ?: MediaType.LIVE.name) }.getOrDefault(MediaType.LIVE)

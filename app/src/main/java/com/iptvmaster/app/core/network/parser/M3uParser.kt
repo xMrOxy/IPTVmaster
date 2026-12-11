@@ -142,10 +142,8 @@ class M3uParser @Inject constructor() {
     }
 
     private fun extractAttribute(source: String, key: String): String? {
-        val quotedRegex = Regex("""(?:^|\s)${Regex.escape(key)}\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE)
+        val (quotedRegex, unquotedRegex) = ATTRIBUTE_REGEXES[key] ?: buildAttributeRegexPair(key)
         quotedRegex.find(source)?.let { return it.groupValues[1].trim() }
-
-        val unquotedRegex = Regex("""(?:^|\s)${Regex.escape(key)}\s*=\s*([^\s,]+)""", RegexOption.IGNORE_CASE)
         return unquotedRegex.find(source)?.groupValues?.get(1)?.trim()
     }
 
@@ -189,5 +187,20 @@ class M3uParser @Inject constructor() {
 
     companion object {
         const val UNCATEGORIZED = "Uncategorized"
+
+        private val ATTRIBUTE_REGEXES: Map<String, Pair<Regex, Regex>> = listOf(
+            "url-tvg",
+            "x-tvg-url",
+            "tvg-id",
+            "tvg-name",
+            "tvg-logo",
+            "group-title",
+        ).associateWith { buildAttributeRegexPair(it) }
+
+        private fun buildAttributeRegexPair(key: String): Pair<Regex, Regex> {
+            val escaped = Regex.escape(key)
+            return Regex("""(?:^|\s)$escaped\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE) to
+                Regex("""(?:^|\s)$escaped\s*=\s*([^\s,]+)""", RegexOption.IGNORE_CASE)
+        }
     }
 }

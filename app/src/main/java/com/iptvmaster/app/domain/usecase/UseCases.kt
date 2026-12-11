@@ -37,7 +37,8 @@ class LoginAndSyncXtreamUseCase @Inject constructor(
             password = password,
         )
         if (loginResult is AppResult.Success) {
-            catalogRepository.syncProfile(loginResult.data.id)
+            val syncResult = catalogRepository.syncProfile(loginResult.data.id)
+            if (syncResult is AppResult.Error) return syncResult
         }
         return loginResult
     }
@@ -58,7 +59,8 @@ class SaveAndSyncM3uUseCase @Inject constructor(
             xmltvUrl = xmltvUrl,
         )
         if (saveResult is AppResult.Success) {
-            catalogRepository.syncProfile(saveResult.data.id)
+            val syncResult = catalogRepository.syncProfile(saveResult.data.id)
+            if (syncResult is AppResult.Error) return syncResult
         }
         return saveResult
     }

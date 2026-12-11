@@ -1,6 +1,5 @@
 package com.iptvmaster.app.ui.navigation
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -122,13 +121,14 @@ fun IptvAppShell(
         LocalAppLocale provides targetLocale,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-        val resolvedStart = when (hasActiveProfile) {
-            null -> null
-            true -> Route.Home.route
-            false -> Route.Login.route
+        // Freeze startDestination once resolved so saving a profile mid-sync doesn't reset NavHost.
+        var resolvedStart by remember { mutableStateOf<String?>(null) }
+        if (resolvedStart == null && hasActiveProfile != null) {
+            resolvedStart = if (hasActiveProfile == true) Route.Home.route else Route.Login.route
         }
 
-        if (resolvedStart != null) {
+        val startDest = resolvedStart
+        if (startDest != null) {
             val navController = rememberNavController()
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = backStackEntry?.destination?.route
@@ -137,7 +137,7 @@ fun IptvAppShell(
 
             IptvNavHost(
                 navController = navController,
-                startDestination = resolvedStart,
+                startDestination = startDest,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (!isTv && !isPlayer) Modifier.safeDrawingPadding() else Modifier),
@@ -344,10 +344,10 @@ private fun IptvNavHost(
                 contentType = parseMediaType(args.getString("contentType")),
                 contentId = args.getLong("contentId"),
                 seriesId = args.getLong("seriesId").takeIf { it > 0L },
-                title = Uri.decode(args.getString("title").orEmpty()),
-                subtitle = Uri.decode(args.getString("subtitle").orEmpty()).takeIf { it.isNotBlank() },
-                artworkUrl = Uri.decode(args.getString("artworkUrl").orEmpty()).takeIf { it.isNotBlank() },
-                streamUrl = Uri.decode(args.getString("streamUrl").orEmpty()),
+                title = args.getString("title").orEmpty(),
+                subtitle = args.getString("subtitle").orEmpty().takeIf { it.isNotBlank() },
+                artworkUrl = args.getString("artworkUrl").orEmpty().takeIf { it.isNotBlank() },
+                streamUrl = args.getString("streamUrl").orEmpty(),
                 resumePositionMs = args.getLong("resumeMs"),
             )
             PlayerScreen(

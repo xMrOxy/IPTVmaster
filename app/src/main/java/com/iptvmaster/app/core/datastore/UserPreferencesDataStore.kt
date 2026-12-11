@@ -83,6 +83,19 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS
     }
 
+    val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { prefs ->
+        PlayerPrefsSnapshot(
+            userAgent = prefs[KEY_PLAYER_USER_AGENT]?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT,
+            timeoutSeconds = (prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS).toLong(),
+            bufferPreset = prefs[KEY_PLAYER_BUFFER_PRESET]?.takeIf { it.isNotBlank() } ?: DEFAULT_BUFFER_PRESET,
+            decoderMode = prefs[KEY_VIDEO_DECODER_MODE]?.takeIf { it.isNotBlank() } ?: DEFAULT_VIDEO_DECODER,
+            preferredAudioLanguage = prefs[KEY_PREFERRED_AUDIO_LANGUAGE]?.takeIf { it.isNotBlank() },
+            preferredSubtitleLanguage = prefs[KEY_PREFERRED_SUBTITLE_LANGUAGE]?.takeIf { it.isNotBlank() },
+            subtitlesEnabled = prefs[KEY_SUBTITLES_ENABLED] ?: false,
+            defaultAudioBoostDb = (prefs[KEY_DEFAULT_AUDIO_BOOST_DB] ?: 0).coerceIn(0, 16),
+        )
+    }
+
     suspend fun setActiveProfileId(profileId: Long?) {
         dataStore.edit { prefs ->
             if (profileId == null || profileId <= 0L) {
@@ -227,3 +240,14 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_HTTP_TIMEOUT_SECONDS = intPreferencesKey("http_timeout_seconds")
     }
 }
+
+data class PlayerPrefsSnapshot(
+    val userAgent: String,
+    val timeoutSeconds: Long,
+    val bufferPreset: String,
+    val decoderMode: String,
+    val preferredAudioLanguage: String?,
+    val preferredSubtitleLanguage: String?,
+    val subtitlesEnabled: Boolean,
+    val defaultAudioBoostDb: Int,
+)

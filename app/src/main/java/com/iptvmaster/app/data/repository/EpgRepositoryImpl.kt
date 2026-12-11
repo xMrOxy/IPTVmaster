@@ -13,6 +13,9 @@ import com.iptvmaster.app.data.mapper.toEntity
 import com.iptvmaster.app.domain.model.EpgProgram
 import com.iptvmaster.app.domain.model.ProfileType
 import com.iptvmaster.app.domain.repository.EpgRepository
+import java.io.BufferedInputStream
+import java.io.InputStream
+import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -100,16 +103,34 @@ class EpgRepositoryImpl @Inject constructor(
                     error("No XMLTV URL configured for this profile")
                 }
 
-            epgDao.deleteByProfile(profileId)
             val responseBody = apiService.downloadStreaming(xmltvUrl)
-            responseBody.byteStream().use { stream ->
-                xmltvParser.parseStreaming(
-                    profileId = profileId,
-                    inputStream = stream,
-                    batchSize = 500,
-                    onBatch = { batch -> epgDao.insertBatch(batch) },
-                )
+            var clearedExisting = false
+            responseBody.use { body ->
+                unwrapGzipIfNeeded(body.byteStream()).use { stream ->
+                    xmltvParser.parseStreaming(
+                        profileId = profileId,
+                        inputStream = stream,
+                        batchSize = 500,
+                        onBatch = { batch ->
+                            // Clear old EPG only once valid programs are parsed so failed downloads keep cache.
+                            if (!clearedExisting) {
+                                epgDao.deleteByProfile(profileId)
+                                clearedExisting = true
+                            }
+                            epgDao.insertBatch(batch)
+                        },
+                    )
+                }
             }
         }
+    }
+
+    private fun unwrapGzipIfNeeded(raw: InputStream): InputStream {
+        val buffered = BufferedInputStream(raw, 8 * 1024)
+        buffered.mark(2)
+        val b0 = buffered.read()
+        val b1 = buffered.read()
+        buffered.reset()
+        return if (b0 == 0x1F && b1 == 0x8B) GZIPInputStream(buffered) else buffered
     }
 }
