@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,7 +51,7 @@ fun EpgGuideScreen(
     val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncingEpg.collectAsStateWithLifecycle()
     val nowMs = System.currentTimeMillis()
-    val programsByChannel = programs.groupBy { it.epgChannelId }
+    val programsByChannel = remember(programs) { programs.groupBy { it.epgChannelId } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -139,7 +140,7 @@ fun EpgGuideScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
-                                            val progress = prog.progressFraction(nowMs)
+                                            val progress = prog.progressFraction(nowMs - offsetMs)
                                             if (progress in 0.01f..0.99f) {
                                                 Spacer(modifier = Modifier.height(4.dp))
                                                 LinearProgressIndicator(

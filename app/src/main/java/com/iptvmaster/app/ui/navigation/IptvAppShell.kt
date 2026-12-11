@@ -121,13 +121,14 @@ fun IptvAppShell(
         LocalAppLocale provides targetLocale,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-        val resolvedStart = when (hasActiveProfile) {
-            null -> null
-            true -> Route.Home.route
-            false -> Route.Login.route
+        // Freeze startDestination once resolved so saving a profile mid-sync doesn't reset NavHost.
+        var resolvedStart by remember { mutableStateOf<String?>(null) }
+        if (resolvedStart == null && hasActiveProfile != null) {
+            resolvedStart = if (hasActiveProfile == true) Route.Home.route else Route.Login.route
         }
 
-        if (resolvedStart != null) {
+        val startDest = resolvedStart
+        if (startDest != null) {
             val navController = rememberNavController()
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = backStackEntry?.destination?.route
@@ -136,7 +137,7 @@ fun IptvAppShell(
 
             IptvNavHost(
                 navController = navController,
-                startDestination = resolvedStart,
+                startDestination = startDest,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (!isTv && !isPlayer) Modifier.safeDrawingPadding() else Modifier),
