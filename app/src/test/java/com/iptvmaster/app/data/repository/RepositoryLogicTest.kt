@@ -9,13 +9,18 @@ import androidx.test.core.app.ApplicationProvider
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.database.AppDatabase
+import com.iptvmaster.app.core.database.entity.EpgProgramEntity
+import com.iptvmaster.app.core.database.entity.ProfileEntity
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.network.NetworkClientFactory
 import com.iptvmaster.app.core.network.XtreamApiService
+import com.iptvmaster.app.core.network.parser.XmltvParser
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.ProfileType
 import com.iptvmaster.app.domain.model.WatchHistoryItem
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -150,5 +155,68 @@ class RepositoryLogicTest {
         )
         val resume = libraryRepo.getResumePositionMs(profileId, MediaType.VOD, 200L)
         assertEquals(123_456L, resume)
+    }
+
+    @Test
+    fun `EpgRepository preserves cached EPG on download failure and parses raw xml gz`() = runTest {
+        val xmltvUrl = mockWebServer.url("/guide.xml.gz").toString()
+        val profileId = database.profileDao().insert(
+            ProfileEntity(
+                name = "Demo",
+                type = ProfileType.M3U.name,
+                m3uUrl = "http://example.com/list.m3u",
+                xmltvUrl = xmltvUrl,
+            ),
+        )
+        database.epgDao().insertAll(
+            listOf(
+                EpgProgramEntity(
+                    profileId = profileId,
+                    epgChannelId = "rai1.it",
+                    title = "Cached Show",
+                    startTimeMs = 1_000L,
+                    endTimeMs = 2_000L,
+                ),
+            ),
+        )
+
+        val epgRepo = EpgRepositoryImpl(
+            profileDao = database.profileDao(),
+            epgDao = database.epgDao(),
+            apiService = apiService,
+            xmltvParser = XmltvParser(),
+            dispatchers = testDispatchers,
+        )
+
+        mockWebServer.enqueue(MockResponse().setResponseCode(500))
+        val failed = epgRepo.syncXmltv(profileId)
+        assertTrue(failed is AppResult.Error)
+        assertEquals(
+            "Cached Show",
+            epgRepo.observeProgramsForChannel(profileId, "rai1.it", 0L, 5_000L).first().single().title,
+        )
+
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tv>
+              <programme start="20261212100000 +0000" stop="20261212110000 +0000" channel="rai1.it">
+                <title>Gzip Show</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+        val gzBytes = ByteArrayOutputStream().apply {
+            GZIPOutputStream(this).use { it.write(xml.toByteArray(Charsets.UTF_8)) }
+        }.toByteArray()
+        mockWebServer.enqueue(
+            MockResponse()
+                .addHeader("Content-Type", "application/gzip")
+                .setBody(okio.Buffer().write(gzBytes)),
+        )
+
+        val ok = epgRepo.syncXmltv(profileId)
+        assertTrue(ok is AppResult.Success)
+        assertEquals(1, (ok as AppResult.Success).data)
+        val programs = epgRepo.observeProgramsForChannel(profileId, "rai1.it", 0L, Long.MAX_VALUE).first()
+        assertEquals(listOf("Gzip Show"), programs.map { it.title })
     }
 }
