@@ -90,6 +90,14 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS
     }
 
+    val autoUpdateCheckEnabled: Flow<Boolean> = safeData.map { prefs ->
+        prefs[KEY_AUTO_UPDATE_CHECK_ENABLED] ?: false
+    }
+
+    val skippedUpdateVersion: Flow<String?> = safeData.map { prefs ->
+        prefs[KEY_SKIPPED_UPDATE_VERSION]?.takeIf { it.isNotBlank() }
+    }
+
     val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { it.toPlayerPrefsSnapshot() }
 
     private fun Preferences.toPlayerPrefsSnapshot(): PlayerPrefsSnapshot =
@@ -207,6 +215,20 @@ class UserPreferencesDataStore @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_HTTP_TIMEOUT_SECONDS] = valid }
     }
 
+    suspend fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_AUTO_UPDATE_CHECK_ENABLED] = enabled }
+    }
+
+    suspend fun setSkippedUpdateVersion(versionName: String?) {
+        dataStore.edit { prefs ->
+            if (versionName.isNullOrBlank()) {
+                prefs.remove(KEY_SKIPPED_UPDATE_VERSION)
+            } else {
+                prefs[KEY_SKIPPED_UPDATE_VERSION] = versionName.trim()
+            }
+        }
+    }
+
     suspend fun resetTechnicalPreferences() {
         dataStore.edit { prefs ->
             val activeId = prefs[KEY_ACTIVE_PROFILE_ID]
@@ -246,6 +268,8 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_DEFAULT_AUDIO_BOOST_DB = intPreferencesKey("default_audio_boost_db")
         private val KEY_SEEK_STEP_SECONDS = intPreferencesKey("seek_step_seconds")
         private val KEY_HTTP_TIMEOUT_SECONDS = intPreferencesKey("http_timeout_seconds")
+        private val KEY_AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
+        private val KEY_SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
     }
 }
 

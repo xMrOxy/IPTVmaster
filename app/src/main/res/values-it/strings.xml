@@ -162,18 +162,14 @@
     <string name="settings_language_system">Sistema (%1$s)</string>
 
     <!-- Categorie Impostazioni -->
-    <string name="settings_cat_general_title">Generale &amp; Profili</string>
-    <string name="settings_cat_general_subtitle">Lingua, profilo attivo e aggiornamento catalogo.</string>
-    <string name="settings_cat_general_badge">3 opzioni</string>
+    <string name="settings_cat_general_title">Profili &amp; Catalogo</string>
+    <string name="settings_cat_general_subtitle">Profilo attivo, sincronizzazione catalogo e offset orario EPG.</string>
     <string name="settings_cat_network_title">Rete &amp; Streaming</string>
     <string name="settings_cat_network_subtitle">Speedtest, formato Live, User-Agent, buffer del player e timeout HTTP.</string>
-    <string name="settings_cat_network_badge">5 opzioni</string>
     <string name="settings_cat_player_title">Player Audio / Video</string>
     <string name="settings_cat_player_subtitle">Tracce audio e sottotitoli, decoder video, aspect ratio, boost e seek.</string>
-    <string name="settings_cat_player_badge">7 opzioni</string>
-    <string name="settings_cat_epg_title">EPG &amp; Manutenzione</string>
-    <string name="settings_cat_epg_subtitle">Offset orario EPG, pulizia cache, cronologia e diagnostica DB.</string>
-    <string name="settings_cat_epg_badge">5 opzioni</string>
+    <string name="settings_cat_epg_title">App &amp; Manutenzione</string>
+    <string name="settings_cat_epg_subtitle">Lingua app, aggiornamenti, pulizia cache, cronologia e diagnostica.</string>
     <string name="settings_open_category">Apri sezione</string>
 
     <!-- Opzioni Rete & Streaming -->
@@ -294,4 +290,28 @@
     <string name="player_subtitles_searching">Ricerca sottotitoli in corso…</string>
     <string name="player_subtitles_empty">Nessun sottotitolo trovato per questo titolo.</string>
     <string name="player_subtitles_downloading">Download sottotitolo…</string>
+
+    <!-- Aggiornamenti In-App -->
+    <string name="settings_auto_update_title">Controllo aggiornamenti all\'avvio</string>
+    <string name="settings_auto_update_subtitle">Verifica su GitHub Releases all\'apertura dell\'app (disattivo di default)</string>
+    <string name="settings_check_updates_title">Controlla aggiornamenti ora</string>
+    <string name="settings_check_updates_subtitle">Versione attuale: v%1$s</string>
+    <string name="settings_check_updates_action">Controlla</string>
+    <string name="settings_check_updates_checking">Verifica…</string>
+    <string name="settings_check_updates_uptodate">Già aggiornata</string>
+    <string name="settings_check_updates_available">v%1$s disponibile</string>
+    <string name="update_available_title">Aggiornamento disponibile (v%1$s)</string>
+    <string name="update_version_comparison">Installata: v%1$s  →  Nuova: v%2$s</string>
+    <string name="update_notes_empty">Correzioni di bug e miglioramenti alle prestazioni.</string>
+    <string name="update_action_now">Aggiorna ora</string>
+    <string name="update_action_later">Più tardi</string>
+    <string name="update_action_skip">Salta questa versione</string>
+    <string name="update_downloading_title">Download v%1$s in corso…</string>
+    <string name="update_ready_title">Aggiornamento pronto</string>
+    <string name="update_ready_body">IPTVmaster v%1$s è stato scaricato. Premi Installa per completare l\'aggiornamento.</string>
+    <string name="update_install_action">Installa ora</string>
+    <string name="update_permission_title">Consenti installazione app</string>
+    <string name="update_permission_body">Per installare IPTVmaster v%1$s direttamente, abilita "Installa app sconosciute" per IPTVmaster nelle impostazioni Android e poi premi Installa ora.</string>
+    <string name="update_permission_action">Apri impostazioni</string>
+    <string name="update_error_title">Errore aggiornamento</string>
 </resources>

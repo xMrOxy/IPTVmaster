@@ -67,6 +67,7 @@ import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
+import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.ui.components.FocusableCard
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
@@ -149,7 +150,6 @@ fun SettingsScreen(
                 SettingsCategoryCard(
                     title = stringResource(R.string.settings_cat_general_title),
                     subtitle = stringResource(R.string.settings_cat_general_subtitle),
-                    badge = stringResource(R.string.settings_cat_general_badge),
                     actionLabel = stringResource(R.string.settings_open_category),
                     icon = Icons.Default.Settings,
                     accentColor = Color(0xFFB388FF),
@@ -160,7 +160,6 @@ fun SettingsScreen(
                 SettingsCategoryCard(
                     title = stringResource(R.string.settings_cat_network_title),
                     subtitle = stringResource(R.string.settings_cat_network_subtitle),
-                    badge = stringResource(R.string.settings_cat_network_badge),
                     actionLabel = stringResource(R.string.settings_open_category),
                     icon = Icons.Default.NetworkCheck,
                     accentColor = Color(0xFF1ED99A),
@@ -171,7 +170,6 @@ fun SettingsScreen(
                 SettingsCategoryCard(
                     title = stringResource(R.string.settings_cat_player_title),
                     subtitle = stringResource(R.string.settings_cat_player_subtitle),
-                    badge = stringResource(R.string.settings_cat_player_badge),
                     actionLabel = stringResource(R.string.settings_open_category),
                     icon = Icons.Default.PlayCircleOutline,
                     accentColor = Color(0xFF4C8DFF),
@@ -182,7 +180,6 @@ fun SettingsScreen(
                 SettingsCategoryCard(
                     title = stringResource(R.string.settings_cat_epg_title),
                     subtitle = stringResource(R.string.settings_cat_epg_subtitle),
-                    badge = stringResource(R.string.settings_cat_epg_badge),
                     actionLabel = stringResource(R.string.settings_open_category),
                     icon = Icons.Default.Build,
                     accentColor = Color(0xFFFFB74D),
@@ -219,6 +216,8 @@ fun SettingsCategoryScreen(
     val audioBoost by viewModel.defaultAudioBoostDb.collectAsStateWithLifecycle()
     val seekStep by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
     val epgOffset by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
+    val autoUpdateEnabled by viewModel.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val catalogStats by viewModel.catalogStats.collectAsStateWithLifecycle()
     val maintenanceStatus by viewModel.maintenanceStatus.collectAsStateWithLifecycle()
 
@@ -309,14 +308,6 @@ fun SettingsCategoryScreen(
             when (category) {
                     SettingsCategory.GENERAL -> {
                         item {
-                            SettingsOptionRow(
-                                title = stringResource(R.string.settings_language_title),
-                                subtitle = stringResource(R.string.settings_language_subtitle, currentLanguageLabel),
-                                value = currentLanguageLabel,
-                                onClick = { activeDialog = ActiveDialog.LANGUAGE },
-                            )
-                        }
-                        item {
                             val profileName = profile?.name ?: stringResource(R.string.settings_profile_none)
                             SettingsOptionRow(
                                 title = stringResource(R.string.settings_profile_title),
@@ -336,6 +327,19 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_sync_subtitle),
                                 value = syncValue,
                                 onClick = viewModel::syncNow,
+                            )
+                        }
+                        item {
+                            val offsetLabel = if (epgOffset == 0) {
+                                stringResource(R.string.settings_epg_offset_zero)
+                            } else {
+                                stringResource(R.string.settings_epg_offset_value, epgOffset)
+                            }
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_epg_offset_title),
+                                subtitle = stringResource(R.string.settings_epg_offset_subtitle),
+                                value = offsetLabel,
+                                onClick = { activeDialog = ActiveDialog.EPG_OFFSET },
                             )
                         }
                     }
@@ -470,16 +474,36 @@ fun SettingsCategoryScreen(
 
                     SettingsCategory.EPG_MAINTENANCE -> {
                         item {
-                            val offsetLabel = if (epgOffset == 0) {
-                                stringResource(R.string.settings_epg_offset_zero)
-                            } else {
-                                stringResource(R.string.settings_epg_offset_value, epgOffset)
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_language_title),
+                                subtitle = stringResource(R.string.settings_language_subtitle, currentLanguageLabel),
+                                value = currentLanguageLabel,
+                                onClick = { activeDialog = ActiveDialog.LANGUAGE },
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_auto_update_title),
+                                subtitle = stringResource(R.string.settings_auto_update_subtitle),
+                                value = if (autoUpdateEnabled) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
+                                onClick = { viewModel.setAutoUpdateCheckEnabled(!autoUpdateEnabled) },
+                            )
+                        }
+                        item {
+                            val checkValue = when (val st = updateState) {
+                                is AppUpdateState.Checking -> stringResource(R.string.settings_check_updates_checking)
+                                is AppUpdateState.UpToDate -> stringResource(R.string.settings_check_updates_uptodate)
+                                is AppUpdateState.Available -> stringResource(
+                                    R.string.settings_check_updates_available,
+                                    st.info.versionName,
+                                )
+                                else -> stringResource(R.string.settings_check_updates_action)
                             }
                             SettingsOptionRow(
-                                title = stringResource(R.string.settings_epg_offset_title),
-                                subtitle = stringResource(R.string.settings_epg_offset_subtitle),
-                                value = offsetLabel,
-                                onClick = { activeDialog = ActiveDialog.EPG_OFFSET },
+                                title = stringResource(R.string.settings_check_updates_title),
+                                subtitle = stringResource(R.string.settings_check_updates_subtitle, BuildConfig.VERSION_NAME),
+                                value = checkValue,
+                                onClick = viewModel::checkForUpdatesNow,
                             )
                         }
                         item {
@@ -549,7 +573,6 @@ fun SettingsCategoryScreen(
 private fun SettingsCategoryCard(
     title: String,
     subtitle: String,
-    badge: String,
     actionLabel: String,
     icon: ImageVector,
     accentColor: Color,
@@ -575,36 +598,19 @@ private fun SettingsCategoryCard(
                 .border(1.dp, accentColor.copy(alpha = 0.28f), cardShape)
                 .padding(20.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(accentColor.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(accentColor.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = accentColor,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.15f),
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accentColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = accentColor,
+                    modifier = Modifier.size(24.dp),
+                )
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
