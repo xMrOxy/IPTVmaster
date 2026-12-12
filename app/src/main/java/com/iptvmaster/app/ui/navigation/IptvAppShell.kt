@@ -1,11 +1,11 @@
 package com.iptvmaster.app.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -259,10 +259,10 @@ private fun IptvNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        // Disable default 700ms crossfade so exiting screens cannot intercept fast taps.
-        enterTransition = { EnterTransition.None },
+        // Keep a subtle 140ms fade-in while removing the exiting screen immediately to prevent ghost taps.
+        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 140)) },
         exitTransition = { ExitTransition.None },
-        popEnterTransition = { EnterTransition.None },
+        popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 140)) },
         popExitTransition = { ExitTransition.None },
         modifier = modifier,
     ) {

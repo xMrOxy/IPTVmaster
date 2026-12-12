@@ -2,6 +2,7 @@ package com.iptvmaster.app.ui.series
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,10 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -410,12 +414,25 @@ fun SeriesDetailScreen(
 
         if (seasonNumbers.isNotEmpty()) {
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm)) {
-                    items(seasonNumbers) { season ->
+                val selectedSeasonRequester = remember { FocusRequester() }
+                @OptIn(ExperimentalComposeUiApi::class)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.sm),
+                    modifier = Modifier
+                        .focusGroup()
+                        .focusProperties {
+                            enter = {
+                                if (selectedSeason != null) selectedSeasonRequester else FocusRequester.Default
+                            }
+                        },
+                ) {
+                    items(seasonNumbers, key = { it }) { season ->
+                        val isSelected = selectedSeason == season
                         FilterChip(
-                            selected = selectedSeason == season,
+                            selected = isSelected,
                             onClick = { viewModel.selectSeason(season) },
                             label = { Text(stringResource(R.string.series_detail_season, season)) },
+                            modifier = if (isSelected) Modifier.focusRequester(selectedSeasonRequester) else Modifier,
                         )
                     }
                 }
