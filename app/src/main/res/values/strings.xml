@@ -162,14 +162,14 @@
     <string name="settings_language_system">System (%1$s)</string>
 
     <!-- Settings Categories -->
-    <string name="settings_cat_general_title">General &amp; Profiles</string>
-    <string name="settings_cat_general_subtitle">Language, active profile and catalog sync.</string>
+    <string name="settings_cat_general_title">Profiles &amp; Catalog</string>
+    <string name="settings_cat_general_subtitle">Active profile, catalog sync and EPG time offset.</string>
     <string name="settings_cat_network_title">Network &amp; Streaming</string>
     <string name="settings_cat_network_subtitle">Speedtest, Live stream format, User-Agent, player buffer and HTTP timeout.</string>
     <string name="settings_cat_player_title">Player Audio / Video</string>
     <string name="settings_cat_player_subtitle">Audio &amp; subtitle tracks, video decoder, aspect ratio, boost and seek step.</string>
-    <string name="settings_cat_epg_title">EPG &amp; Maintenance</string>
-    <string name="settings_cat_epg_subtitle">EPG time offset, app updates, cache cleanup, watch history and diagnostics.</string>
+    <string name="settings_cat_epg_title">App &amp; Maintenance</string>
+    <string name="settings_cat_epg_subtitle">App language, updates, cache cleanup, watch history and diagnostics.</string>
     <string name="settings_open_category">Open settings</string>
 
     <!-- Network & Streaming Options -->

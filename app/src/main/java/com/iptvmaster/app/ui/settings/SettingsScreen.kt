@@ -308,14 +308,6 @@ fun SettingsCategoryScreen(
             when (category) {
                     SettingsCategory.GENERAL -> {
                         item {
-                            SettingsOptionRow(
-                                title = stringResource(R.string.settings_language_title),
-                                subtitle = stringResource(R.string.settings_language_subtitle, currentLanguageLabel),
-                                value = currentLanguageLabel,
-                                onClick = { activeDialog = ActiveDialog.LANGUAGE },
-                            )
-                        }
-                        item {
                             val profileName = profile?.name ?: stringResource(R.string.settings_profile_none)
                             SettingsOptionRow(
                                 title = stringResource(R.string.settings_profile_title),
@@ -335,6 +327,19 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_sync_subtitle),
                                 value = syncValue,
                                 onClick = viewModel::syncNow,
+                            )
+                        }
+                        item {
+                            val offsetLabel = if (epgOffset == 0) {
+                                stringResource(R.string.settings_epg_offset_zero)
+                            } else {
+                                stringResource(R.string.settings_epg_offset_value, epgOffset)
+                            }
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_epg_offset_title),
+                                subtitle = stringResource(R.string.settings_epg_offset_subtitle),
+                                value = offsetLabel,
+                                onClick = { activeDialog = ActiveDialog.EPG_OFFSET },
                             )
                         }
                     }
@@ -469,40 +474,11 @@ fun SettingsCategoryScreen(
 
                     SettingsCategory.EPG_MAINTENANCE -> {
                         item {
-                            val offsetLabel = if (epgOffset == 0) {
-                                stringResource(R.string.settings_epg_offset_zero)
-                            } else {
-                                stringResource(R.string.settings_epg_offset_value, epgOffset)
-                            }
                             SettingsOptionRow(
-                                title = stringResource(R.string.settings_epg_offset_title),
-                                subtitle = stringResource(R.string.settings_epg_offset_subtitle),
-                                value = offsetLabel,
-                                onClick = { activeDialog = ActiveDialog.EPG_OFFSET },
-                            )
-                        }
-                        item {
-                            SettingsOptionRow(
-                                title = stringResource(R.string.settings_clear_cache_title),
-                                subtitle = stringResource(R.string.settings_clear_cache_subtitle),
-                                value = null,
-                                onClick = { activeDialog = ActiveDialog.CONFIRM_CLEAR_CACHE },
-                            )
-                        }
-                        item {
-                            SettingsOptionRow(
-                                title = stringResource(R.string.settings_clear_history_title),
-                                subtitle = stringResource(R.string.settings_clear_history_subtitle),
-                                value = null,
-                                onClick = { activeDialog = ActiveDialog.CONFIRM_CLEAR_HISTORY },
-                            )
-                        }
-                        item {
-                            SettingsOptionRow(
-                                title = stringResource(R.string.settings_reset_prefs_title),
-                                subtitle = stringResource(R.string.settings_reset_prefs_subtitle),
-                                value = null,
-                                onClick = { activeDialog = ActiveDialog.CONFIRM_RESET_PREFS },
+                                title = stringResource(R.string.settings_language_title),
+                                subtitle = stringResource(R.string.settings_language_subtitle, currentLanguageLabel),
+                                value = currentLanguageLabel,
+                                onClick = { activeDialog = ActiveDialog.LANGUAGE },
                             )
                         }
                         item {
@@ -528,6 +504,30 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_check_updates_subtitle, BuildConfig.VERSION_NAME),
                                 value = checkValue,
                                 onClick = viewModel::checkForUpdatesNow,
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_clear_cache_title),
+                                subtitle = stringResource(R.string.settings_clear_cache_subtitle),
+                                value = null,
+                                onClick = { activeDialog = ActiveDialog.CONFIRM_CLEAR_CACHE },
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_clear_history_title),
+                                subtitle = stringResource(R.string.settings_clear_history_subtitle),
+                                value = null,
+                                onClick = { activeDialog = ActiveDialog.CONFIRM_CLEAR_HISTORY },
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_reset_prefs_title),
+                                subtitle = stringResource(R.string.settings_reset_prefs_subtitle),
+                                value = null,
+                                onClick = { activeDialog = ActiveDialog.CONFIRM_RESET_PREFS },
                             )
                         }
                         item {
