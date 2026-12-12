@@ -47,7 +47,7 @@ fun EpgGuideScreen(
     viewModel: LiveTvViewModel = hiltViewModel(),
 ) {
     val channels by viewModel.topChannels.collectAsStateWithLifecycle()
-    val programs by viewModel.allWindowEpg.collectAsStateWithLifecycle()
+    val programs by viewModel.guideWindowEpg.collectAsStateWithLifecycle()
     val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncingEpg.collectAsStateWithLifecycle()
     val nowMs = System.currentTimeMillis()

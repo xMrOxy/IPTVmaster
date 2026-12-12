@@ -31,7 +31,6 @@ object DatabaseModule {
             AppDatabase::class.java,
             AppDatabase.DATABASE_NAME,
         )
-            .fallbackToDestructiveMigration()
             .build()
 
     @Provides fun provideProfileDao(db: AppDatabase): ProfileDao = db.profileDao()

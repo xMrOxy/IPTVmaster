@@ -1,8 +1,10 @@
 package com.iptvmaster.app.data.repository
 
+import androidx.room.withTransaction
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.common.runCatchingAppResult
+import com.iptvmaster.app.core.database.AppDatabase
 import com.iptvmaster.app.core.database.dao.EpgDao
 import com.iptvmaster.app.core.database.dao.ProfileDao
 import com.iptvmaster.app.core.network.XtreamApiService
@@ -19,11 +21,13 @@ import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 @Singleton
 class EpgRepositoryImpl @Inject constructor(
+    private val database: AppDatabase,
     private val profileDao: ProfileDao,
     private val epgDao: EpgDao,
     private val apiService: XtreamApiService,
@@ -39,6 +43,17 @@ class EpgRepositoryImpl @Inject constructor(
     ): Flow<List<EpgProgram>> =
         epgDao.observeProgramsForChannel(profileId, epgChannelId, fromMs, toMs)
             .map { list -> list.map { it.toDomain() } }
+
+    override fun observeProgramsInWindow(
+        profileId: Long,
+        epgChannelIds: List<String>,
+        fromMs: Long,
+        toMs: Long,
+    ): Flow<List<EpgProgram>> {
+        if (epgChannelIds.isEmpty()) return flowOf(emptyList())
+        return epgDao.observeProgramsInWindow(profileId, epgChannelIds.take(500), fromMs, toMs)
+            .map { list -> list.map { it.toDomain() } }
+    }
 
     override fun observeAllProgramsInWindow(
         profileId: Long,
@@ -107,19 +122,21 @@ class EpgRepositoryImpl @Inject constructor(
             var clearedExisting = false
             responseBody.use { body ->
                 unwrapGzipIfNeeded(body.byteStream()).use { stream ->
-                    xmltvParser.parseStreaming(
-                        profileId = profileId,
-                        inputStream = stream,
-                        batchSize = 500,
-                        onBatch = { batch ->
-                            // Clear old EPG only once valid programs are parsed so failed downloads keep cache.
-                            if (!clearedExisting) {
-                                epgDao.deleteByProfile(profileId)
-                                clearedExisting = true
-                            }
-                            epgDao.insertBatch(batch)
-                        },
-                    )
+                    // Wrap delete + batch inserts in one transaction so mid-stream failures roll back.
+                    database.withTransaction {
+                        xmltvParser.parseStreaming(
+                            profileId = profileId,
+                            inputStream = stream,
+                            batchSize = 500,
+                            onBatch = { batch ->
+                                if (!clearedExisting) {
+                                    epgDao.deleteByProfile(profileId)
+                                    clearedExisting = true
+                                }
+                                epgDao.insertBatch(batch)
+                            },
+                        )
+                    }
                 }
             }
         }

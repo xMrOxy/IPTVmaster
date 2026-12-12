@@ -100,6 +100,10 @@ if (project.hasProperty("e2eTests")) {
     android.sourceSets.getByName("test").java.srcDir("../e2e-suite/android-e2e")
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

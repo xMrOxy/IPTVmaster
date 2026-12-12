@@ -73,4 +73,32 @@ class M3uParserTest {
         assertEquals(1205, summary.totalCount)
         assertEquals(listOf(500, 500, 205), batchSizes)
     }
+
+    @Test
+    fun `ignores HTML error pages and keeps Serie A sports groups as LIVE`() = runTest {
+        val html = "<html>\n<body>Account expired</body>\n</html>\n"
+        val htmlCollected = mutableListOf<M3uEntry>()
+        val htmlSummary = parser.parseStreaming(
+            inputStream = ByteArrayInputStream(html.toByteArray()),
+            onBatch = { htmlCollected.addAll(it) },
+        )
+        assertEquals(0, htmlSummary.totalCount)
+        assertEquals(0, htmlCollected.size)
+
+        val sportsM3u = """
+            #EXTM3U
+            #EXTINF:-1 group-title="DAZN Serie A",Inter vs Milan
+            http://stream.example.com/live/1.m3u8
+            #EXTINF:-1 group-title="Serie TV",Dark S01E01
+            http://stream.example.com/vod/dark.mp4
+        """.trimIndent()
+        val collected = mutableListOf<M3uEntry>()
+        parser.parseStreaming(
+            inputStream = ByteArrayInputStream(sportsM3u.toByteArray()),
+            onBatch = { collected.addAll(it) },
+        )
+        assertEquals(2, collected.size)
+        assertEquals(MediaType.LIVE, collected[0].mediaType)
+        assertEquals(MediaType.SERIES, collected[1].mediaType)
+    }
 }

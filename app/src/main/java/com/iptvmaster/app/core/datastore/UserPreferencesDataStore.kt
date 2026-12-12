@@ -14,18 +14,25 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 @Singleton
 class UserPreferencesDataStore @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
-    private val safeData: Flow<Preferences> = dataStore.data.catch { exception ->
-        if (exception is IOException) {
-            emit(emptyPreferences())
-        } else {
-            throw exception
+    @Volatile
+    var latestPlayerPrefs: PlayerPrefsSnapshot? = null
+        private set
+
+    private val safeData: Flow<Preferences> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
         }
-    }
+        .onEach { prefs -> latestPlayerPrefs = prefs.toPlayerPrefsSnapshot() }
 
     val activeProfileId: Flow<Long?> = safeData.map { prefs ->
         prefs[KEY_ACTIVE_PROFILE_ID]?.takeIf { it > 0L }
@@ -83,18 +90,19 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS
     }
 
-    val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { prefs ->
+    val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { it.toPlayerPrefsSnapshot() }
+
+    private fun Preferences.toPlayerPrefsSnapshot(): PlayerPrefsSnapshot =
         PlayerPrefsSnapshot(
-            userAgent = prefs[KEY_PLAYER_USER_AGENT]?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT,
-            timeoutSeconds = (prefs[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS).toLong(),
-            bufferPreset = prefs[KEY_PLAYER_BUFFER_PRESET]?.takeIf { it.isNotBlank() } ?: DEFAULT_BUFFER_PRESET,
-            decoderMode = prefs[KEY_VIDEO_DECODER_MODE]?.takeIf { it.isNotBlank() } ?: DEFAULT_VIDEO_DECODER,
-            preferredAudioLanguage = prefs[KEY_PREFERRED_AUDIO_LANGUAGE]?.takeIf { it.isNotBlank() },
-            preferredSubtitleLanguage = prefs[KEY_PREFERRED_SUBTITLE_LANGUAGE]?.takeIf { it.isNotBlank() },
-            subtitlesEnabled = prefs[KEY_SUBTITLES_ENABLED] ?: false,
-            defaultAudioBoostDb = (prefs[KEY_DEFAULT_AUDIO_BOOST_DB] ?: 0).coerceIn(0, 16),
+            userAgent = this[KEY_PLAYER_USER_AGENT]?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT,
+            timeoutSeconds = (this[KEY_HTTP_TIMEOUT_SECONDS]?.takeIf { it in listOf(10, 20, 30) } ?: DEFAULT_HTTP_TIMEOUT_SECONDS).toLong(),
+            bufferPreset = this[KEY_PLAYER_BUFFER_PRESET]?.takeIf { it.isNotBlank() } ?: DEFAULT_BUFFER_PRESET,
+            decoderMode = this[KEY_VIDEO_DECODER_MODE]?.takeIf { it.isNotBlank() } ?: DEFAULT_VIDEO_DECODER,
+            preferredAudioLanguage = this[KEY_PREFERRED_AUDIO_LANGUAGE]?.takeIf { it.isNotBlank() },
+            preferredSubtitleLanguage = this[KEY_PREFERRED_SUBTITLE_LANGUAGE]?.takeIf { it.isNotBlank() },
+            subtitlesEnabled = this[KEY_SUBTITLES_ENABLED] ?: false,
+            defaultAudioBoostDb = (this[KEY_DEFAULT_AUDIO_BOOST_DB] ?: 0).coerceIn(0, 16),
         )
-    }
 
     suspend fun setActiveProfileId(profileId: Long?) {
         dataStore.edit { prefs ->

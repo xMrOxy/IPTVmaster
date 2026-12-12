@@ -12,6 +12,13 @@ interface EpgRepository {
         toMs: Long,
     ): Flow<List<EpgProgram>>
 
+    fun observeProgramsInWindow(
+        profileId: Long,
+        epgChannelIds: List<String>,
+        fromMs: Long,
+        toMs: Long,
+    ): Flow<List<EpgProgram>>
+
     fun observeAllProgramsInWindow(
         profileId: Long,
         fromMs: Long,

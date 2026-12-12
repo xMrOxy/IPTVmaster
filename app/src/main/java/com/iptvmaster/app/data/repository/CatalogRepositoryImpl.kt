@@ -4,9 +4,11 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import androidx.room.withTransaction
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.common.runCatchingAppResult
+import com.iptvmaster.app.core.database.AppDatabase
 import com.iptvmaster.app.core.database.dao.CategoryDao
 import com.iptvmaster.app.core.database.dao.ChannelDao
 import com.iptvmaster.app.core.database.dao.EpisodeDao
@@ -54,6 +56,7 @@ import kotlinx.serialization.json.Json
 
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
+    private val database: AppDatabase,
     private val profileDao: ProfileDao,
     private val categoryDao: CategoryDao,
     private val channelDao: ChannelDao,
@@ -197,136 +200,142 @@ class CatalogRepositoryImpl @Inject constructor(
 
         responseBody.use { body ->
             body.byteStream().use { stream ->
-                m3uParser.parseStreaming(
-                    inputStream = stream,
-                    batchSize = 500,
-                    onHeaderXmltvUrl = { detectedXmltv ->
-                        if (profile.xmltvUrl.isBlank()) {
-                            val current = profileDao.getById(profile.id)
-                            if (current != null) {
-                                profileDao.update(current.copy(xmltvUrl = detectedXmltv))
-                            }
-                        }
-                    },
-                    onBatch = { entries ->
-                        // Clear old catalog only once valid entries are parsed so failed downloads keep cache.
-                        if (!clearedExisting) {
-                            channelDao.deleteByProfile(profile.id)
-                            vodDao.deleteByProfile(profile.id)
-                            seriesDao.deleteByProfile(profile.id)
-                            episodeDao.deleteByProfile(profile.id)
-                            categoryDao.deleteByProfile(profile.id)
-                            clearedExisting = true
-                        }
-
-                        val channels = ArrayList<ChannelEntity>()
-                        val vods = ArrayList<VodEntity>()
-                        val series = ArrayList<SeriesEntity>()
-                        val episodes = ArrayList<EpisodeEntity>()
-                        val newCategories = ArrayList<CategoryEntity>()
-
-                        for (entry in entries) {
-                            val catId = entry.groupTitle
-                            when (entry.mediaType) {
-                                MediaType.LIVE -> {
-                                    if (catId !in liveCategories) {
-                                        val cat = CategoryEntity(catId, profile.id, MediaType.LIVE.name, catId, liveCategories.size)
-                                        liveCategories[catId] = cat
-                                        newCategories.add(cat)
-                                    }
-                                    channels.add(
-                                        ChannelEntity(
-                                            id = entry.id,
-                                            profileId = profile.id,
-                                            num = entry.num,
-                                            name = entry.name,
-                                            streamUrl = entry.streamUrl,
-                                            logoUrl = entry.logoUrl,
-                                            categoryId = catId,
-                                            epgChannelId = entry.tvgId,
-                                        ),
-                                    )
-                                }
-
-                                MediaType.VOD -> {
-                                    if (catId !in vodCategories) {
-                                        val cat = CategoryEntity(catId, profile.id, MediaType.VOD.name, catId, vodCategories.size)
-                                        vodCategories[catId] = cat
-                                        newCategories.add(cat)
-                                    }
-                                    vods.add(
-                                        VodEntity(
-                                            id = entry.id,
-                                            profileId = profile.id,
-                                            num = entry.num,
-                                            name = entry.name,
-                                            streamUrl = entry.streamUrl,
-                                            posterUrl = entry.logoUrl,
-                                            categoryId = catId,
-                                            containerExtension = entry.containerExtension,
-                                        ),
-                                    )
-                                }
-
-                                MediaType.SERIES -> {
-                                    if (catId !in seriesCategories) {
-                                        val cat = CategoryEntity(catId, profile.id, MediaType.SERIES.name, catId, seriesCategories.size)
-                                        seriesCategories[catId] = cat
-                                        newCategories.add(cat)
-                                    }
-                                    series.add(
-                                        SeriesEntity(
-                                            id = entry.id,
-                                            profileId = profile.id,
-                                            num = entry.num,
-                                            name = entry.name,
-                                            coverUrl = entry.logoUrl,
-                                            categoryId = catId,
-                                        ),
-                                    )
-                                    episodes.add(
-                                        EpisodeEntity(
-                                            id = entry.id,
-                                            profileId = profile.id,
-                                            seriesId = entry.id,
-                                            seasonNumber = 1,
-                                            episodeNumber = 1,
-                                            title = entry.name,
-                                            streamUrl = entry.streamUrl,
-                                            coverUrl = entry.logoUrl,
-                                            containerExtension = entry.containerExtension,
-                                        ),
-                                    )
+                // Wrap delete + batch inserts in one transaction so mid-stream failures roll back.
+                database.withTransaction {
+                    m3uParser.parseStreaming(
+                        inputStream = stream,
+                        batchSize = 500,
+                        onHeaderXmltvUrl = { detectedXmltv ->
+                            if (profile.xmltvUrl.isBlank()) {
+                                val current = profileDao.getById(profile.id)
+                                if (current != null) {
+                                    profileDao.update(current.copy(xmltvUrl = detectedXmltv))
                                 }
                             }
-                        }
+                        },
+                        onBatch = { entries ->
+                            if (!clearedExisting) {
+                                channelDao.deleteByProfile(profile.id)
+                                vodDao.deleteByProfile(profile.id)
+                                seriesDao.deleteByProfile(profile.id)
+                                episodeDao.deleteByProfile(profile.id)
+                                categoryDao.deleteByProfile(profile.id)
+                                clearedExisting = true
+                            }
 
-                        if (newCategories.isNotEmpty()) {
-                            categoryDao.insertAll(newCategories)
-                        }
-                        if (channels.isNotEmpty()) {
-                            channelDao.insertBatch(channels)
-                            channelsCount += channels.size
-                        }
-                        if (vods.isNotEmpty()) {
-                            vodDao.insertBatch(vods)
-                            vodsCount += vods.size
-                        }
-                        if (series.isNotEmpty()) {
-                            seriesDao.insertBatch(series)
-                            episodeDao.insertBatch(episodes)
-                            seriesCount += series.size
-                        }
+                            val channels = ArrayList<ChannelEntity>()
+                            val vods = ArrayList<VodEntity>()
+                            val series = ArrayList<SeriesEntity>()
+                            val episodes = ArrayList<EpisodeEntity>()
+                            val newCategories = ArrayList<CategoryEntity>()
 
-                        val total = channelsCount + vodsCount + seriesCount
-                        _syncState.value = SyncState.InProgress(
-                            stage = "Parsed $total items...",
-                            progress = 0.65f,
-                            itemsProcessed = total,
-                        )
-                    },
-                )
+                            for (entry in entries) {
+                                val catId = entry.groupTitle
+                                when (entry.mediaType) {
+                                    MediaType.LIVE -> {
+                                        if (catId !in liveCategories) {
+                                            val cat = CategoryEntity(catId, profile.id, MediaType.LIVE.name, catId, liveCategories.size)
+                                            liveCategories[catId] = cat
+                                            newCategories.add(cat)
+                                        }
+                                        channels.add(
+                                            ChannelEntity(
+                                                id = entry.id,
+                                                profileId = profile.id,
+                                                num = entry.num,
+                                                name = entry.name,
+                                                streamUrl = entry.streamUrl,
+                                                logoUrl = entry.logoUrl,
+                                                categoryId = catId,
+                                                epgChannelId = entry.tvgId,
+                                            ),
+                                        )
+                                    }
+
+                                    MediaType.VOD -> {
+                                        if (catId !in vodCategories) {
+                                            val cat = CategoryEntity(catId, profile.id, MediaType.VOD.name, catId, vodCategories.size)
+                                            vodCategories[catId] = cat
+                                            newCategories.add(cat)
+                                        }
+                                        vods.add(
+                                            VodEntity(
+                                                id = entry.id,
+                                                profileId = profile.id,
+                                                num = entry.num,
+                                                name = entry.name,
+                                                streamUrl = entry.streamUrl,
+                                                posterUrl = entry.logoUrl,
+                                                categoryId = catId,
+                                                containerExtension = entry.containerExtension,
+                                            ),
+                                        )
+                                    }
+
+                                    MediaType.SERIES -> {
+                                        if (catId !in seriesCategories) {
+                                            val cat = CategoryEntity(catId, profile.id, MediaType.SERIES.name, catId, seriesCategories.size)
+                                            seriesCategories[catId] = cat
+                                            newCategories.add(cat)
+                                        }
+                                        series.add(
+                                            SeriesEntity(
+                                                id = entry.id,
+                                                profileId = profile.id,
+                                                num = entry.num,
+                                                name = entry.name,
+                                                coverUrl = entry.logoUrl,
+                                                categoryId = catId,
+                                            ),
+                                        )
+                                        episodes.add(
+                                            EpisodeEntity(
+                                                id = entry.id,
+                                                profileId = profile.id,
+                                                seriesId = entry.id,
+                                                seasonNumber = 1,
+                                                episodeNumber = 1,
+                                                title = entry.name,
+                                                streamUrl = entry.streamUrl,
+                                                coverUrl = entry.logoUrl,
+                                                containerExtension = entry.containerExtension,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (newCategories.isNotEmpty()) {
+                                categoryDao.insertAll(newCategories)
+                            }
+                            if (channels.isNotEmpty()) {
+                                channelDao.insertBatch(channels)
+                                channelsCount += channels.size
+                            }
+                            if (vods.isNotEmpty()) {
+                                vodDao.insertBatch(vods)
+                                vodsCount += vods.size
+                            }
+                            if (series.isNotEmpty()) {
+                                seriesDao.insertBatch(series)
+                                episodeDao.insertBatch(episodes)
+                                seriesCount += series.size
+                            }
+
+                            val total = channelsCount + vodsCount + seriesCount
+                            _syncState.value = SyncState.InProgress(
+                                stage = "Parsed $total items...",
+                                progress = 0.65f,
+                                itemsProcessed = total,
+                            )
+                        },
+                    )
+                }
             }
+        }
+
+        if (channelsCount + vodsCount + seriesCount == 0) {
+            error("M3U playlist is empty or invalid")
         }
 
         _syncState.value = SyncState.Completed(

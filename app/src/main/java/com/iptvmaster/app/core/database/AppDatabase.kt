@@ -34,7 +34,7 @@ import com.iptvmaster.app.core.database.entity.WatchHistoryEntity
         WatchHistoryEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
