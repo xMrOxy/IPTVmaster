@@ -36,13 +36,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -212,6 +216,20 @@ fun HomeScreen(
         }
 
         // Main 3 Hero Cards (LIVE TV, FILM, SERIE TV)
+        var lastOpenedSection by rememberSaveable { mutableStateOf("live") }
+        val liveRequester = remember { FocusRequester() }
+        val moviesRequester = remember { FocusRequester() }
+        val seriesRequester = remember { FocusRequester() }
+
+        LaunchedEffect(Unit) {
+            val target = when (lastOpenedSection) {
+                "movies" -> moviesRequester
+                "series" -> seriesRequester
+                else -> liveRequester
+            }
+            runCatching { target.requestFocus() }
+        }
+
         if (isWide) {
             Box(
                 modifier = Modifier
@@ -231,28 +249,40 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_live),
                         icon = Icons.Default.LiveTv,
                         gradientColors = LiveGradient,
-                        onClick = onOpenLiveTv,
+                        onClick = {
+                            lastOpenedSection = "live"
+                            onOpenLiveTv()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .focusRequester(liveRequester),
                     )
                     DashboardHeroCard(
                         title = stringResource(R.string.home_section_movies),
                         icon = Icons.Default.PlayCircleOutline,
                         gradientColors = MoviesGradient,
-                        onClick = onOpenVod,
+                        onClick = {
+                            lastOpenedSection = "movies"
+                            onOpenVod()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .focusRequester(moviesRequester),
                     )
                     DashboardHeroCard(
                         title = stringResource(R.string.home_section_series),
                         icon = Icons.Default.Movie,
                         gradientColors = SeriesGradient,
-                        onClick = onOpenSeries,
+                        onClick = {
+                            lastOpenedSection = "series"
+                            onOpenSeries()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .focusRequester(seriesRequester),
                     )
                 }
             }
@@ -261,10 +291,14 @@ fun HomeScreen(
                 title = stringResource(R.string.home_section_live),
                 icon = Icons.Default.LiveTv,
                 gradientColors = LiveGradient,
-                onClick = onOpenLiveTv,
+                onClick = {
+                    lastOpenedSection = "live"
+                    onOpenLiveTv()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp),
+                    .height(175.dp)
+                    .focusRequester(liveRequester),
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -274,19 +308,27 @@ fun HomeScreen(
                     title = stringResource(R.string.home_section_movies),
                     icon = Icons.Default.PlayCircleOutline,
                     gradientColors = MoviesGradient,
-                    onClick = onOpenVod,
+                    onClick = {
+                        lastOpenedSection = "movies"
+                        onOpenVod()
+                    },
                     modifier = Modifier
                         .weight(1f)
-                        .height(175.dp),
+                        .height(175.dp)
+                        .focusRequester(moviesRequester),
                 )
                 DashboardHeroCard(
                     title = stringResource(R.string.home_section_series),
                     icon = Icons.Default.Movie,
                     gradientColors = SeriesGradient,
-                    onClick = onOpenSeries,
+                    onClick = {
+                        lastOpenedSection = "series"
+                        onOpenSeries()
+                    },
                     modifier = Modifier
                         .weight(1f)
-                        .height(175.dp),
+                        .height(175.dp)
+                        .focusRequester(seriesRequester),
                 )
             }
         }
