@@ -1,6 +1,8 @@
 package com.iptvmaster.app.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -257,6 +259,11 @@ private fun IptvNavHost(
     NavHost(
         navController = navController,
         startDestination = startDestination,
+        // Disable default 700ms crossfade so exiting screens cannot intercept fast taps.
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
         modifier = modifier,
     ) {
         composable(Route.Login.route) {
