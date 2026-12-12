@@ -164,16 +164,12 @@
     <!-- Categorie Impostazioni -->
     <string name="settings_cat_general_title">Generale &amp; Profili</string>
     <string name="settings_cat_general_subtitle">Lingua, profilo attivo e aggiornamento catalogo.</string>
-    <string name="settings_cat_general_badge">3 opzioni</string>
     <string name="settings_cat_network_title">Rete &amp; Streaming</string>
     <string name="settings_cat_network_subtitle">Speedtest, formato Live, User-Agent, buffer del player e timeout HTTP.</string>
-    <string name="settings_cat_network_badge">5 opzioni</string>
     <string name="settings_cat_player_title">Player Audio / Video</string>
     <string name="settings_cat_player_subtitle">Tracce audio e sottotitoli, decoder video, aspect ratio, boost e seek.</string>
-    <string name="settings_cat_player_badge">7 opzioni</string>
     <string name="settings_cat_epg_title">EPG &amp; Manutenzione</string>
-    <string name="settings_cat_epg_subtitle">Offset orario EPG, pulizia cache, cronologia e diagnostica DB.</string>
-    <string name="settings_cat_epg_badge">5 opzioni</string>
+    <string name="settings_cat_epg_subtitle">Offset orario EPG, aggiornamenti app, pulizia cache, cronologia e diagnostica.</string>
     <string name="settings_open_category">Apri sezione</string>
 
     <!-- Opzioni Rete & Streaming -->
