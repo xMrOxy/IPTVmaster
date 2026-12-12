@@ -52,8 +52,12 @@ import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
 import com.iptvmaster.app.core.common.withAppLocale
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
+import com.iptvmaster.app.core.update.AppUpdateInfo
+import com.iptvmaster.app.core.update.AppUpdateManager
+import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.repository.ProfileRepository
+import com.iptvmaster.app.ui.components.AppUpdateDialog
 import com.iptvmaster.app.ui.home.HomeScreen
 import com.iptvmaster.app.ui.live.EpgGuideScreen
 import com.iptvmaster.app.ui.live.LiveTvScreen
@@ -75,13 +79,16 @@ import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
     profileRepository: ProfileRepository,
-    userPreferencesDataStore: UserPreferencesDataStore,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
+    private val appUpdateManager: AppUpdateManager,
 ) : ViewModel() {
     val hasActiveProfile: StateFlow<Boolean?> = profileRepository.observeActiveProfile()
         .map { it != null }
@@ -90,6 +97,32 @@ class AppShellViewModel @Inject constructor(
     val appLanguage: StateFlow<AppLanguage> = userPreferencesDataStore.appLanguage
         .map { AppLanguage.fromCode(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppLanguage.SYSTEM)
+
+    val updateState: StateFlow<AppUpdateState> = appUpdateManager.state
+
+    private var startupUpdateChecked = false
+
+    fun checkStartupUpdateIfEnabled() {
+        if (startupUpdateChecked) return
+        startupUpdateChecked = true
+        viewModelScope.launch {
+            if (userPreferencesDataStore.autoUpdateCheckEnabled.first()) {
+                appUpdateManager.checkForUpdates(manual = false)
+            }
+        }
+    }
+
+    fun startUpdateDownload(info: AppUpdateInfo) {
+        viewModelScope.launch { appUpdateManager.downloadUpdate(info) }
+    }
+
+    fun skipUpdateVersion(versionName: String) {
+        viewModelScope.launch { appUpdateManager.skipVersion(versionName) }
+    }
+
+    fun dismissUpdateDialog() {
+        appUpdateManager.dismiss()
+    }
 }
 
 @Composable
@@ -98,6 +131,7 @@ fun IptvAppShell(
 ) {
     val hasActiveProfile by appShellViewModel.hasActiveProfile.collectAsStateWithLifecycle()
     val appLanguage by appShellViewModel.appLanguage.collectAsStateWithLifecycle()
+    val updateState by appShellViewModel.updateState.collectAsStateWithLifecycle()
     val baseContext = LocalContext.current
     val baseConfig = LocalConfiguration.current
     val systemLocale = remember(baseContext) { baseContext.systemDefaultLocale() }
@@ -111,6 +145,7 @@ fun IptvAppShell(
     LaunchedEffect(Unit) {
         delay(1600L)
         minSplashElapsed = true
+        appShellViewModel.checkStartupUpdateIfEnabled()
     }
 
     val showSplash = !minSplashElapsed || hasActiveProfile == null
@@ -149,6 +184,15 @@ fun IptvAppShell(
             exit = fadeOut(animationSpec = tween(durationMillis = 400)),
         ) {
             SplashOverlay()
+        }
+
+        if (!showSplash) {
+            AppUpdateDialog(
+                state = updateState,
+                onStartDownload = appShellViewModel::startUpdateDownload,
+                onSkipVersion = appShellViewModel::skipUpdateVersion,
+                onDismiss = appShellViewModel::dismissUpdateDialog,
+            )
         }
         }
     }

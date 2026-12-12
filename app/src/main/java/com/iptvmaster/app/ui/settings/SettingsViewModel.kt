@@ -10,6 +10,8 @@ import com.iptvmaster.app.core.database.dao.SeriesDao
 import com.iptvmaster.app.core.database.dao.VodDao
 import com.iptvmaster.app.core.database.dao.WatchHistoryDao
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
+import com.iptvmaster.app.core.update.AppUpdateManager
+import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.Profile
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.domain.repository.CatalogRepository
@@ -43,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val catalogRepository: CatalogRepository,
     private val userPreferencesDataStore: UserPreferencesDataStore,
+    private val appUpdateManager: AppUpdateManager,
     private val channelDao: ChannelDao,
     private val vodDao: VodDao,
     private val seriesDao: SeriesDao,
@@ -94,6 +97,11 @@ class SettingsViewModel @Inject constructor(
 
     val epgTimeOffsetMinutes: StateFlow<Int> = userPreferencesDataStore.epgTimeOffsetMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val autoUpdateCheckEnabled: StateFlow<Boolean> = userPreferencesDataStore.autoUpdateCheckEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val updateState: StateFlow<AppUpdateState> = appUpdateManager.state
 
     private val _maintenanceStatus = MutableStateFlow<String?>(null)
     val maintenanceStatus: StateFlow<String?> = _maintenanceStatus.asStateFlow()
@@ -173,6 +181,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setEpgTimeOffsetMinutes(minutes: Int) {
         viewModelScope.launch { userPreferencesDataStore.setEpgTimeOffsetMinutes(minutes) }
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesDataStore.setAutoUpdateCheckEnabled(enabled) }
+    }
+
+    fun checkForUpdatesNow() {
+        viewModelScope.launch { appUpdateManager.checkForUpdates(manual = true) }
     }
 
     fun clearImageCache(doneMessage: String) {

@@ -294,4 +294,28 @@
     <string name="player_subtitles_searching">Searching subtitles…</string>
     <string name="player_subtitles_empty">No subtitles found for this title.</string>
     <string name="player_subtitles_downloading">Downloading subtitle…</string>
+
+    <!-- In-App Updates -->
+    <string name="settings_auto_update_title">Check for updates on startup</string>
+    <string name="settings_auto_update_subtitle">Query GitHub Releases when opening the app (off by default)</string>
+    <string name="settings_check_updates_title">Check for updates now</string>
+    <string name="settings_check_updates_subtitle">Current version: v%1$s</string>
+    <string name="settings_check_updates_action">Check</string>
+    <string name="settings_check_updates_checking">Checking…</string>
+    <string name="settings_check_updates_uptodate">Up to date</string>
+    <string name="settings_check_updates_available">v%1$s available</string>
+    <string name="update_available_title">Update available (v%1$s)</string>
+    <string name="update_version_comparison">Installed: v%1$s  →  New: v%2$s</string>
+    <string name="update_notes_empty">Bug fixes and performance improvements.</string>
+    <string name="update_action_now">Update now</string>
+    <string name="update_action_later">Later</string>
+    <string name="update_action_skip">Skip this version</string>
+    <string name="update_downloading_title">Downloading v%1$s…</string>
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_ready_body">IPTVmaster v%1$s has been downloaded. Tap Install to complete the update.</string>
+    <string name="update_install_action">Install now</string>
+    <string name="update_permission_title">Allow app installs</string>
+    <string name="update_permission_body">To install IPTVmaster v%1$s directly, enable "Install unknown apps" for IPTVmaster in Android settings, then tap Install now.</string>
+    <string name="update_permission_action">Open settings</string>
+    <string name="update_error_title">Update error</string>
 </resources>

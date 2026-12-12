@@ -67,6 +67,7 @@ import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
+import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.ui.components.FocusableCard
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
@@ -219,6 +220,8 @@ fun SettingsCategoryScreen(
     val audioBoost by viewModel.defaultAudioBoostDb.collectAsStateWithLifecycle()
     val seekStep by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
     val epgOffset by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
+    val autoUpdateEnabled by viewModel.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val catalogStats by viewModel.catalogStats.collectAsStateWithLifecycle()
     val maintenanceStatus by viewModel.maintenanceStatus.collectAsStateWithLifecycle()
 
@@ -336,6 +339,31 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_sync_subtitle),
                                 value = syncValue,
                                 onClick = viewModel::syncNow,
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_auto_update_title),
+                                subtitle = stringResource(R.string.settings_auto_update_subtitle),
+                                value = if (autoUpdateEnabled) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
+                                onClick = { viewModel.setAutoUpdateCheckEnabled(!autoUpdateEnabled) },
+                            )
+                        }
+                        item {
+                            val checkValue = when (val st = updateState) {
+                                is AppUpdateState.Checking -> stringResource(R.string.settings_check_updates_checking)
+                                is AppUpdateState.UpToDate -> stringResource(R.string.settings_check_updates_uptodate)
+                                is AppUpdateState.Available -> stringResource(
+                                    R.string.settings_check_updates_available,
+                                    st.info.versionName,
+                                )
+                                else -> stringResource(R.string.settings_check_updates_action)
+                            }
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_check_updates_title),
+                                subtitle = stringResource(R.string.settings_check_updates_subtitle, BuildConfig.VERSION_NAME),
+                                value = checkValue,
+                                onClick = viewModel::checkForUpdatesNow,
                             )
                         }
                     }
