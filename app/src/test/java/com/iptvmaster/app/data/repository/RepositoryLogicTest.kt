@@ -20,6 +20,7 @@ import com.iptvmaster.app.core.network.parser.XmltvParser
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.ProfileType
 import com.iptvmaster.app.domain.model.WatchHistoryItem
+import com.iptvmaster.app.domain.usecase.SaveAndSyncM3uUseCase
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.GZIPOutputStream
@@ -183,6 +184,7 @@ class RepositoryLogicTest {
         )
 
         val epgRepo = EpgRepositoryImpl(
+            database = database,
             profileDao = database.profileDao(),
             epgDao = database.epgDao(),
             apiService = apiService,
@@ -246,6 +248,7 @@ class RepositoryLogicTest {
         )
 
         val catalogRepo = CatalogRepositoryImpl(
+            database = database,
             profileDao = database.profileDao(),
             categoryDao = database.categoryDao(),
             channelDao = database.channelDao(),
@@ -297,6 +300,7 @@ class RepositoryLogicTest {
             ),
         )
         val catalogRepo = CatalogRepositoryImpl(
+            database = database,
             profileDao = database.profileDao(),
             categoryDao = database.categoryDao(),
             channelDao = database.channelDao(),
@@ -325,5 +329,44 @@ class RepositoryLogicTest {
         assertTrue(res is AppResult.Success)
         assertEquals(listOf("Rai 1"), catalogRepo.observeTopChannels(profileId).first().map { it.name })
         assertEquals(listOf("Dark"), catalogRepo.observeTopSeries(profileId).first().map { it.name })
+    }
+
+    @Test
+    fun `SaveAndSyncM3uUseCase deletes ghost profile and preserves catalog when server returns HTML error page`() = runTest {
+        val profileRepo = ProfileRepositoryImpl(
+            profileDao = database.profileDao(),
+            preferences = preferences,
+            apiService = apiService,
+            dispatchers = testDispatchers,
+        )
+        val catalogRepo = CatalogRepositoryImpl(
+            database = database,
+            profileDao = database.profileDao(),
+            categoryDao = database.categoryDao(),
+            channelDao = database.channelDao(),
+            vodDao = database.vodDao(),
+            seriesDao = database.seriesDao(),
+            episodeDao = database.episodeDao(),
+            apiService = apiService,
+            m3uParser = M3uParser(),
+            preferences = preferences,
+            json = NetworkClientFactory.createJson(),
+            dispatchers = testDispatchers,
+        )
+        val useCase = SaveAndSyncM3uUseCase(profileRepo, catalogRepo)
+
+        mockWebServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("<html><body><h1>Account expired</h1></body></html>"),
+        )
+
+        val result = useCase(
+            profileName = "Expired",
+            m3uUrl = mockWebServer.url("/expired.m3u").toString(),
+        )
+        assertTrue(result is AppResult.Error)
+        assertTrue(profileRepo.observeProfiles().first().isEmpty())
+        assertEquals(null, profileRepo.getActiveProfile())
     }
 }

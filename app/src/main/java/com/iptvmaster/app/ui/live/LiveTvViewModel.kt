@@ -80,16 +80,30 @@ class LiveTvViewModel @Inject constructor(
         }
         .cachedIn(viewModelScope)
 
+    private val epgWindowTickMs: Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(3_600_000L)
+        }
+    }
+
+    val topChannels: StateFlow<List<Channel>> = activeProfile
+        .flatMapLatest { profile ->
+            if (profile == null) flowOf(emptyList())
+            else catalogRepository.observeTopChannels(profile.id, limit = 100)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val selectedChannelEpg: StateFlow<List<EpgProgram>> = combine(
         activeProfile,
         _selectedChannel,
-    ) { profile, channel -> profile?.id to channel }
-        .flatMapLatest { (profileId, channel) ->
+        epgWindowTickMs,
+    ) { profile, channel, now -> Triple(profile?.id, channel, now) }
+        .flatMapLatest { (profileId, channel, now) ->
             val epgId = channel?.epgChannelId
             if (profileId == null || epgId.isNullOrBlank()) {
                 flowOf(emptyList())
             } else {
-                val now = System.currentTimeMillis()
                 epgRepository.observeProgramsForChannel(
                     profileId = profileId,
                     epgChannelId = epgId,
@@ -100,14 +114,21 @@ class LiveTvViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allWindowEpg: StateFlow<List<EpgProgram>> = activeProfile
-        .flatMapLatest { profile ->
-            if (profile == null) {
+    // Scoped to the 100 channels rendered by EpgGuideScreen instead of all profile channels.
+    val guideWindowEpg: StateFlow<List<EpgProgram>> = combine(
+        activeProfile,
+        topChannels,
+        epgWindowTickMs,
+    ) { profile, channels, now ->
+        Triple(profile?.id, channels.mapNotNull { it.epgChannelId?.takeIf(String::isNotBlank) }.distinct(), now)
+    }
+        .flatMapLatest { (profileId, epgIds, now) ->
+            if (profileId == null || epgIds.isEmpty()) {
                 flowOf(emptyList())
             } else {
-                val now = System.currentTimeMillis()
-                epgRepository.observeAllProgramsInWindow(
-                    profileId = profile.id,
+                epgRepository.observeProgramsInWindow(
+                    profileId = profileId,
+                    epgChannelIds = epgIds,
                     fromMs = now - 3_600_000L,
                     toMs = now + 12 * 3_600_000L,
                 ).debounce(250L)
@@ -122,8 +143,26 @@ class LiveTvViewModel @Inject constructor(
         }
     }
 
+    private val currentWindowEpg: Flow<List<EpgProgram>> = combine(
+        activeProfile,
+        epgTimeOffsetMinutes,
+        epgWindowTickMs,
+    ) { profile, offsetMinutes, now -> Triple(profile?.id, offsetMinutes, now) }
+        .flatMapLatest { (profileId, offsetMinutes, now) ->
+            if (profileId == null) {
+                flowOf(emptyList())
+            } else {
+                val adjustedNow = now - offsetMinutes * 60_000L
+                epgRepository.observeAllProgramsInWindow(
+                    profileId = profileId,
+                    fromMs = adjustedNow - 2 * 3_600_000L,
+                    toMs = adjustedNow + 2 * 3_600_000L,
+                ).debounce(250L)
+            }
+        }
+
     val currentProgramsByChannel: StateFlow<Map<String, EpgProgram>> = combine(
-        allWindowEpg,
+        currentWindowEpg,
         epgTimeOffsetMinutes,
         clockTickMs,
     ) { programs, offsetMinutes, nowMs ->
@@ -144,7 +183,7 @@ class LiveTvViewModel @Inject constructor(
     fun ensureEpgLoaded() {
         if (epgAutoSyncAttempted) return
         viewModelScope.launch {
-            if (allWindowEpg.value.isNotEmpty()) {
+            if (guideWindowEpg.value.isNotEmpty() || currentProgramsByChannel.value.isNotEmpty()) {
                 epgAutoSyncAttempted = true
                 return@launch
             }
@@ -155,13 +194,6 @@ class LiveTvViewModel @Inject constructor(
             _isSyncingEpg.value = false
         }
     }
-
-    val topChannels: StateFlow<List<Channel>> = activeProfile
-        .flatMapLatest { profile ->
-            if (profile == null) flowOf(emptyList())
-            else catalogRepository.observeTopChannels(profile.id, limit = 100)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val favoriteChannelIds: StateFlow<Set<Long>> = activeProfile
         .flatMapLatest { profile ->

@@ -67,6 +67,11 @@ class M3uParser @Inject constructor() {
                 }
 
                 if (line.startsWith("#")) continue
+                if (!line.contains("://")) {
+                    pendingMeta = null
+                    pendingGroupOverride = null
+                    continue
+                }
 
                 // Stream URL line
                 index++
@@ -151,7 +156,10 @@ class M3uParser @Inject constructor() {
         val lowerUrl = url.lowercase()
         val lowerGroup = groupTitle.lowercase()
         return when {
-            "/series/" in lowerUrl || "series" in lowerGroup || "serie" in lowerGroup -> MediaType.SERIES
+            "/series/" in lowerUrl ||
+                "series" in lowerGroup ||
+                "serie tv" in lowerGroup ||
+                "serietv" in lowerGroup -> MediaType.SERIES
             "/movie/" in lowerUrl ||
                 lowerUrl.endsWith(".mp4") ||
                 lowerUrl.endsWith(".mkv") ||

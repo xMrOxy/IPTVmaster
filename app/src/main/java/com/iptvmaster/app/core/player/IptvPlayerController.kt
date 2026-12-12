@@ -19,22 +19,16 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.iptvmaster.app.core.common.DispatcherProvider
-import com.iptvmaster.app.core.datastore.PlayerPrefsSnapshot
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
@@ -92,18 +86,7 @@ class IptvPlayerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
     private val userPreferencesDataStore: UserPreferencesDataStore,
-    dispatchers: DispatcherProvider,
 ) {
-    private val prefsScope = CoroutineScope(SupervisorJob() + dispatchers.io)
-    @Volatile
-    private var cachedPrefs: PlayerPrefsSnapshot? = null
-
-    init {
-        prefsScope.launch {
-            userPreferencesDataStore.playerPrefsSnapshot.collect { cachedPrefs = it }
-        }
-    }
-
     private var exoPlayer: ExoPlayer? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var activeUserAgent: String = UserPreferencesDataStore.DEFAULT_USER_AGENT
@@ -117,7 +100,8 @@ class IptvPlayerController @Inject constructor(
         exoPlayer?.let { return it }
 
         val (userAgent, timeoutSec, bufferPreset, decoderMode, prefAudio, prefSub, subsEnabled, defaultBoost) =
-            cachedPrefs ?: runBlocking { userPreferencesDataStore.playerPrefsSnapshot.first() }
+            userPreferencesDataStore.latestPlayerPrefs
+                ?: runBlocking { userPreferencesDataStore.playerPrefsSnapshot.first() }
 
         val playerClient = okHttpClient.newBuilder()
             .connectTimeout(timeoutSec, TimeUnit.SECONDS)
@@ -421,7 +405,6 @@ class IptvPlayerController @Inject constructor(
     }
 
     fun release() {
-        prefsScope.cancel()
         runCatching { loudnessEnhancer?.release() }
         loudnessEnhancer = null
         exoPlayer?.removeListener(playerListener)

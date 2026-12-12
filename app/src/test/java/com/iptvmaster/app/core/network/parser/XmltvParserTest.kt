@@ -53,4 +53,26 @@ class XmltvParserTest {
         assertEquals("BBC News", programs[1].title)
         assertEquals(5_400_000L, programs[1].endTimeMs - programs[1].startTimeMs)
     }
+
+    @Test
+    fun `respects XML encoding declaration for ISO-8859-1 feeds`() = runTest {
+        val xml = """
+            <?xml version="1.0" encoding="ISO-8859-1"?>
+            <tv>
+              <programme start="20261127140000 +0100" stop="20261127150000 +0100" channel="rai1.it">
+                <title>L'eredità - Caffè &amp; Più</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val programs = mutableListOf<EpgProgramEntity>()
+        val count = parser.parseStreaming(
+            profileId = 1L,
+            inputStream = ByteArrayInputStream(xml.toByteArray(Charsets.ISO_8859_1)),
+            onBatch = { programs.addAll(it) },
+        )
+
+        assertEquals(1, count)
+        assertEquals("L'eredità - Caffè & Più", programs.single().title)
+    }
 }

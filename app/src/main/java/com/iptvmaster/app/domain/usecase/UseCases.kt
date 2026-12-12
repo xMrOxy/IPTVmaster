@@ -38,7 +38,10 @@ class LoginAndSyncXtreamUseCase @Inject constructor(
         )
         if (loginResult is AppResult.Success) {
             val syncResult = catalogRepository.syncProfile(loginResult.data.id)
-            if (syncResult is AppResult.Error) return syncResult
+            if (syncResult is AppResult.Error) {
+                profileRepository.deleteProfile(loginResult.data.id)
+                return syncResult
+            }
         }
         return loginResult
     }
@@ -60,7 +63,10 @@ class SaveAndSyncM3uUseCase @Inject constructor(
         )
         if (saveResult is AppResult.Success) {
             val syncResult = catalogRepository.syncProfile(saveResult.data.id)
-            if (syncResult is AppResult.Error) return syncResult
+            if (syncResult is AppResult.Error) {
+                profileRepository.deleteProfile(saveResult.data.id)
+                return syncResult
+            }
         }
         return saveResult
     }

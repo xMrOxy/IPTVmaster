@@ -22,7 +22,7 @@ class XmltvParser @Inject constructor() {
         }
         val parser = factory.newPullParser().apply {
             runCatching { setFeature("http://xmlpull.org/v1/doc/features.html#process-docdecl", false) }
-            setInput(inputStream, "UTF-8")
+            setInput(inputStream, null)
         }
 
         val batch = ArrayList<EpgProgramEntity>(batchSize)

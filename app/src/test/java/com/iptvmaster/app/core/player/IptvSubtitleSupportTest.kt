@@ -10,7 +10,6 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.test.core.app.ApplicationProvider
-import com.iptvmaster.app.core.common.DefaultDispatcherProvider
 import com.iptvmaster.app.core.datastore.PlayerPrefsSnapshot
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import io.mockk.every
@@ -154,6 +153,7 @@ class IptvSubtitleSupportTest {
         every { prefs.playerUserAgent } returns flowOf("IPTVmaster/1.0")
         every { prefs.httpTimeoutSeconds } returns flowOf(15)
         every { prefs.playerBufferPreset } returns flowOf("balanced")
+        every { prefs.latestPlayerPrefs } returns null
         every { prefs.playerPrefsSnapshot } returns flowOf(
             PlayerPrefsSnapshot(
                 userAgent = "VLC/3.0.20",
@@ -174,7 +174,7 @@ class IptvSubtitleSupportTest {
         server.start()
         try {
             server.enqueue(MockResponse().setResponseCode(404))
-            val controller = IptvPlayerController(context, OkHttpClient(), prefs, DefaultDispatcherProvider())
+            val controller = IptvPlayerController(context, OkHttpClient(), prefs)
             controller.play(server.url("/movie/1.mp4").toString())
             val track = ExternalSubtitleTrack(
                 id = "online:1",
