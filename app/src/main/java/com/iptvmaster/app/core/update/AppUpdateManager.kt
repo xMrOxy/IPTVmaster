@@ -189,6 +189,13 @@ class AppUpdateManager(
         }
     }
 
+    suspend fun clearDownloadedApks() {
+        if (_state.value is AppUpdateState.Downloading) return
+        withContext(dispatchers.io) {
+            File(context.cacheDir, UPDATES_DIR).listFiles()?.forEach { it.delete() }
+        }
+    }
+
     private fun fetchLatestRelease(): AppUpdateInfo? {
         val request = Request.Builder()
             .url(latestReleaseUrl)

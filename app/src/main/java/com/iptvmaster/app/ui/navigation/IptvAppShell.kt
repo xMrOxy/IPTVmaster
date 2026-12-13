@@ -108,6 +108,7 @@ class AppShellViewModel @Inject constructor(
         if (startupUpdateChecked) return
         startupUpdateChecked = true
         viewModelScope.launch {
+            appUpdateManager.clearDownloadedApks()
             if (userPreferencesDataStore.autoUpdateCheckEnabled.first()) {
                 appUpdateManager.checkForUpdates(manual = false)
             }
