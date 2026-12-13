@@ -149,5 +149,8 @@ class AppUpdateManagerTest {
         assertFalse(staleApk.exists())
         assertTrue(ready.apkFile.exists())
         assertArrayEquals(fakeApkBytes, ready.apkFile.readBytes())
+
+        manager.clearDownloadedApks()
+        assertFalse(ready.apkFile.exists())
     }
 }
