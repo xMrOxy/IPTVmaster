@@ -2,6 +2,8 @@ package com.iptvmaster.app.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.iptvmaster.app.core.database.dao.CategoryDao
 import com.iptvmaster.app.core.database.dao.ChannelDao
 import com.iptvmaster.app.core.database.dao.EpgDao
@@ -33,7 +35,7 @@ import com.iptvmaster.app.core.database.entity.WatchHistoryEntity
         FavoriteEntity::class,
         WatchHistoryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -49,5 +51,18 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "iptvmaster.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN lastLiveSyncAtMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profiles ADD COLUMN lastVodSyncAtMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profiles ADD COLUMN lastSeriesSyncAtMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE profiles SET lastLiveSyncAtMs = lastSyncAtMs, " +
+                        "lastVodSyncAtMs = lastSyncAtMs, " +
+                        "lastSeriesSyncAtMs = lastSyncAtMs",
+                )
+            }
+        }
     }
 }

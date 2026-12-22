@@ -2,6 +2,7 @@ package com.iptvmaster.app.ui.home
 
 import android.content.res.Configuration
 import android.view.KeyEvent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -60,9 +61,14 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -91,7 +97,6 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val BgTop = Color(0xFF0A0E1F)
@@ -133,7 +138,18 @@ fun HomeScreen(
     }
 
     val currentProfile = profile!!
-    val lastUpdatedLabel = formatLastUpdated(currentProfile.lastSyncAtMs, appLocale)
+    val liveUpdatedLabel = formatLastUpdated(
+        if (currentProfile.lastLiveSyncAtMs > 0L) currentProfile.lastLiveSyncAtMs else currentProfile.lastSyncAtMs,
+        appLocale,
+    )
+    val vodUpdatedLabel = formatLastUpdated(
+        if (currentProfile.lastVodSyncAtMs > 0L) currentProfile.lastVodSyncAtMs else currentProfile.lastSyncAtMs,
+        appLocale,
+    )
+    val seriesUpdatedLabel = formatLastUpdated(
+        if (currentProfile.lastSeriesSyncAtMs > 0L) currentProfile.lastSeriesSyncAtMs else currentProfile.lastSyncAtMs,
+        appLocale,
+    )
     val expirationLabel = formatExpiration(currentProfile.expDateEpochSec, appLocale)
     val clockLabel = remember(appLocale) {
         SimpleDateFormat("HH:mm  •  dd MMM yyyy", appLocale).format(Date())
@@ -170,15 +186,10 @@ fun HomeScreen(
                 )
                 if (isWide) {
                     Spacer(modifier = Modifier.width(12.dp))
-                    val updatedText = if (syncState is SyncState.InProgress) {
-                        stringResource(R.string.home_updating_status)
-                    } else {
-                        stringResource(R.string.home_updated_label, lastUpdatedLabel)
-                    }
                     Text(
-                        text = "$clockLabel  •  $updatedText",
+                        text = clockLabel,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (syncState is SyncState.InProgress) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.78f),
+                        color = Color.White.copy(alpha = 0.78f),
                     )
                 }
             }
@@ -253,24 +264,26 @@ fun HomeScreen(
         }
 
         if (isWide) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Row(
                     modifier = Modifier
                         .widthIn(max = 980.dp)
                         .fillMaxWidth()
                         .heightIn(max = 250.dp)
-                        .fillMaxHeight(0.85f),
+                        .fillMaxHeight(0.78f),
                     horizontalArrangement = Arrangement.spacedBy(if (config.screenWidthDp >= 900) 20.dp else 14.dp),
                 ) {
                     DashboardHeroCard(
                         title = stringResource(R.string.home_section_live),
                         icon = Icons.Default.LiveTv,
                         gradientColors = LiveGradient,
+                        lastUpdatedLabel = liveUpdatedLabel,
                         isSyncing = isSyncingLive,
                         syncProgress = syncProgress,
                         onClick = {
@@ -287,6 +300,7 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_movies),
                         icon = Icons.Default.PlayCircleOutline,
                         gradientColors = MoviesGradient,
+                        lastUpdatedLabel = vodUpdatedLabel,
                         isSyncing = isSyncingVod,
                         syncProgress = syncProgress,
                         onClick = {
@@ -303,6 +317,7 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_series),
                         icon = Icons.Default.Movie,
                         gradientColors = SeriesGradient,
+                        lastUpdatedLabel = seriesUpdatedLabel,
                         isSyncing = isSyncingSeries,
                         syncProgress = syncProgress,
                         onClick = {
@@ -316,12 +331,15 @@ fun HomeScreen(
                             .focusRequester(seriesRequester),
                     )
                 }
+                Spacer(modifier = Modifier.height(14.dp))
+                LongPressSyncHint()
             }
         } else {
             DashboardHeroCard(
                 title = stringResource(R.string.home_section_live),
                 icon = Icons.Default.LiveTv,
                 gradientColors = LiveGradient,
+                lastUpdatedLabel = liveUpdatedLabel,
                 isSyncing = isSyncingLive,
                 syncProgress = syncProgress,
                 onClick = {
@@ -342,6 +360,7 @@ fun HomeScreen(
                     title = stringResource(R.string.home_section_movies),
                     icon = Icons.Default.PlayCircleOutline,
                     gradientColors = MoviesGradient,
+                    lastUpdatedLabel = vodUpdatedLabel,
                     isSyncing = isSyncingVod,
                     syncProgress = syncProgress,
                     onClick = {
@@ -358,6 +377,7 @@ fun HomeScreen(
                     title = stringResource(R.string.home_section_series),
                     icon = Icons.Default.Movie,
                     gradientColors = SeriesGradient,
+                    lastUpdatedLabel = seriesUpdatedLabel,
                     isSyncing = isSyncingSeries,
                     syncProgress = syncProgress,
                     onClick = {
@@ -371,6 +391,7 @@ fun HomeScreen(
                         .focusRequester(seriesRequester),
                 )
             }
+            LongPressSyncHint(modifier = Modifier.align(Alignment.CenterHorizontally))
         }
 
         // Bottom account/status footer
@@ -392,20 +413,34 @@ fun HomeScreen(
                 color = Color.White.copy(alpha = 0.72f),
             )
             Text(
-                text = if (isWide) {
-                    stringResource(R.string.home_profile_label, currentProfile.name)
-                } else {
-                    val footerStatus = if (syncState is SyncState.InProgress) {
-                        stringResource(R.string.home_updating_status)
-                    } else {
-                        lastUpdatedLabel
-                    }
-                    stringResource(R.string.home_profile_updated_label, currentProfile.name, footerStatus)
-                },
+                text = stringResource(R.string.home_profile_label, currentProfile.name),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (!isWide && syncState is SyncState.InProgress) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.85f),
+                color = Color.White.copy(alpha = 0.85f),
             )
         }
+    }
+}
+
+@Composable
+private fun LongPressSyncHint(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.Refresh,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.50f),
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(R.string.home_long_press_sync_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -414,6 +449,7 @@ private fun DashboardHeroCard(
     title: String,
     icon: ImageVector,
     gradientColors: List<Color>,
+    lastUpdatedLabel: String,
     isSyncing: Boolean,
     syncProgress: Float,
     onClick: () -> Unit,
@@ -426,6 +462,7 @@ private fun DashboardHeroCard(
     val haptic = LocalHapticFeedback.current
     var holdJob by remember { mutableStateOf<Job?>(null) }
     var longPressTriggered by remember { mutableStateOf(false) }
+    val holdProgress = remember { Animatable(0f) }
 
     val scale by animateFloatAsState(
         targetValue = if (isHolding) 0.96f else 1f,
@@ -459,9 +496,14 @@ private fun DashboardHeroCard(
         isHolding = true
         holdJob?.cancel()
         holdJob = scope.launch {
-            delay(2_000L)
+            holdProgress.snapTo(0f)
+            holdProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 2_000, easing = LinearEasing),
+            )
             longPressTriggered = true
             isHolding = false
+            holdProgress.snapTo(0f)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onLongPress2s()
         }
@@ -470,6 +512,7 @@ private fun DashboardHeroCard(
     fun finishHold(triggerClick: Boolean) {
         holdJob?.cancel()
         holdJob = null
+        scope.launch { holdProgress.snapTo(0f) }
         val consumed = longPressTriggered
         longPressTriggered = false
         isHolding = false
@@ -514,7 +557,7 @@ private fun DashboardHeroCard(
                 }
             },
         shape = RoundedCornerShape(14.dp),
-        border = if (isFocused) BorderStroke(3.dp, Color.White) else null,
+        border = if (isFocused && holdProgress.value <= 0f) BorderStroke(3.dp, Color.White) else if (isFocused) BorderStroke(2.dp, Color.White.copy(alpha = 0.28f)) else null,
         color = Color.Transparent,
     ) {
         Box(
@@ -583,7 +626,9 @@ private fun DashboardHeroCard(
             }
 
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -591,20 +636,77 @@ private fun DashboardHeroCard(
                     imageVector = icon,
                     contentDescription = title,
                     tint = Color.White,
-                    modifier = Modifier.size(58.dp),
+                    modifier = Modifier.size(54.dp),
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )
                 if (isSyncing) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "${(syncProgress * 100).toInt().coerceIn(0, 100)}%",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White.copy(alpha = 0.92f),
+                    )
+                }
+            }
+
+            // Per-section last updated pill anchored at the bottom of the card.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp, start = 8.dp, end = 8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = if (isSyncing) 0.48f else 0.28f))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = if (isSyncing) stringResource(R.string.home_updating_status) else lastUpdatedLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isSyncing) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = if (isSyncing) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // 2s hold-to-sync perimeter progress border.
+            if (holdProgress.value > 0f) {
+                val pathMeasure = remember { PathMeasure() }
+                val fullPath = remember { Path() }
+                val segmentPath = remember { Path() }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 4.dp.toPx()
+                    val inset = strokePx / 2f
+                    val radius = (14.dp.toPx() - inset).coerceAtLeast(0f)
+                    fullPath.reset()
+                    fullPath.addRoundRect(
+                        RoundRect(
+                            rect = Rect(inset, inset, size.width - inset, size.height - inset),
+                            cornerRadius = CornerRadius(radius, radius),
+                        ),
+                    )
+                    drawPath(
+                        path = fullPath,
+                        color = Color.White.copy(alpha = 0.22f),
+                        style = Stroke(width = strokePx),
+                    )
+                    pathMeasure.setPath(fullPath, forceClosed = true)
+                    segmentPath.reset()
+                    pathMeasure.getSegment(
+                        startDistance = 0f,
+                        stopDistance = pathMeasure.length * holdProgress.value.coerceIn(0f, 1f),
+                        destination = segmentPath,
+                        startWithMoveTo = true,
+                    )
+                    drawPath(
+                        path = segmentPath,
+                        color = Color.White,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
                 }
             }

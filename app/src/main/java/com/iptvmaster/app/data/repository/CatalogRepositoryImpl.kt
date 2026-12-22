@@ -104,7 +104,12 @@ class CatalogRepositoryImpl @Inject constructor(
                     ProfileType.XTREAM -> syncXtreamSingleSection(profile, mediaType)
                     ProfileType.M3U -> syncM3u(profile, targetType = mediaType)
                 }
-                profileDao.updateLastSync(profileId, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                when (mediaType) {
+                    MediaType.LIVE -> profileDao.updateLastLiveSync(profileId, now)
+                    MediaType.VOD -> profileDao.updateLastVodSync(profileId, now)
+                    MediaType.SERIES -> profileDao.updateLastSeriesSync(profileId, now)
+                }
             }
             if (result is AppResult.Error) {
                 _syncState.value = SyncState.Error(result.message)

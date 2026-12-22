@@ -57,6 +57,7 @@
     <string name="home_expiration_unlimited">Illimitato</string>
     <string name="home_profile_label">Profilo: %1$s</string>
     <string name="home_profile_updated_label">Profilo: %1$s • Aggiornato: %2$s</string>
+    <string name="home_long_press_sync_hint">Tieni premuta una categoria per 2s per aggiornarla</string>
 
     <!-- Catalog Browser Scaffold -->
     <string name="catalog_categories">CATEGORIE</string>
