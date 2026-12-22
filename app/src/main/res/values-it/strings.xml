@@ -57,6 +57,7 @@
     <string name="home_expiration_unlimited">Illimitato</string>
     <string name="home_profile_label">Profilo: %1$s</string>
     <string name="home_profile_updated_label">Profilo: %1$s • Aggiornato: %2$s</string>
+    <string name="home_long_press_sync_hint">Premi 2s la card per aggiornare</string>
 
     <!-- Catalog Browser Scaffold -->
     <string name="catalog_categories">CATEGORIE</string>
@@ -314,4 +315,16 @@
     <string name="update_permission_body">Per installare IPTVmaster v%1$s direttamente, abilita "Installa app sconosciute" per IPTVmaster nelle impostazioni Android e poi premi Installa ora.</string>
     <string name="update_permission_action">Apri impostazioni</string>
     <string name="update_error_title">Errore aggiornamento</string>
+
+    <!-- Mini-Player Live TV & Zapping -->
+    <string name="settings_live_mini_player_title">Mini-player lista canali su Indietro</string>
+    <string name="settings_live_mini_player_subtitle">Continua la visione mentre scorri i canali. Disattiva su TV meno recenti per migliorare le prestazioni.</string>
+    <string name="player_channel_prev_cd">Canale precedente</string>
+    <string name="player_channel_next_cd">Canale successivo</string>
+    <string name="player_mini_all_categories">Tutti i canali</string>
+    <string name="player_mini_epg_empty">EPG non disponibile per questo canale.</string>
+    <string name="player_mini_now_label">IN ONDA</string>
+    <string name="player_mini_next_label">A SEGUIRE</string>
+    <string name="player_mini_fullscreen_hint">Tocca per schermo intero</string>
+    <string name="home_updating_status">Aggiornamento…</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.domain.model.Channel
+import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.Profile
 import com.iptvmaster.app.domain.model.SeriesItem
 import com.iptvmaster.app.domain.model.SyncState
@@ -81,6 +82,13 @@ class HomeViewModel @Inject constructor(
         val profileId = activeProfile.value?.id ?: return
         viewModelScope.launch {
             catalogRepository.syncProfile(profileId)
+        }
+    }
+
+    fun syncSection(mediaType: MediaType) {
+        val profileId = activeProfile.value?.id ?: return
+        viewModelScope.launch {
+            catalogRepository.syncSection(profileId, mediaType)
         }
     }
 }

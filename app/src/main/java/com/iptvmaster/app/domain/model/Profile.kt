@@ -13,5 +13,8 @@ data class Profile(
     val expDateEpochSec: Long? = null,
     val maxConnections: Int? = null,
     val lastSyncAtMs: Long = 0L,
+    val lastLiveSyncAtMs: Long = 0L,
+    val lastVodSyncAtMs: Long = 0L,
+    val lastSeriesSyncAtMs: Long = 0L,
     val createdAtMs: Long = 0L,
 )

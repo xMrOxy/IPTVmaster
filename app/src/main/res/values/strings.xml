@@ -57,6 +57,7 @@
     <string name="home_expiration_unlimited">Unlimited</string>
     <string name="home_profile_label">Profile: %1$s</string>
     <string name="home_profile_updated_label">Profile: %1$s • Updated: %2$s</string>
+    <string name="home_long_press_sync_hint">Hold card 2s to refresh</string>
 
     <!-- Catalog Browser Scaffold -->
     <string name="catalog_categories">CATEGORIES</string>
@@ -314,4 +315,16 @@
     <string name="update_permission_body">To install IPTVmaster v%1$s directly, enable "Install unknown apps" for IPTVmaster in Android settings, then tap Install now.</string>
     <string name="update_permission_action">Open settings</string>
     <string name="update_error_title">Update error</string>
+
+    <!-- Live TV Mini-Player & Zapping -->
+    <string name="settings_live_mini_player_title">Mini-player channel list on Back</string>
+    <string name="settings_live_mini_player_subtitle">Keep Live TV playing while browsing channels. Disable on older TV devices to improve performance.</string>
+    <string name="player_channel_prev_cd">Previous channel</string>
+    <string name="player_channel_next_cd">Next channel</string>
+    <string name="player_mini_all_categories">All channels</string>
+    <string name="player_mini_epg_empty">No EPG available for this channel.</string>
+    <string name="player_mini_now_label">ON NOW</string>
+    <string name="player_mini_next_label">UP NEXT</string>
+    <string name="player_mini_fullscreen_hint">Tap to return fullscreen</string>
+    <string name="home_updating_status">Updating…</string>
 </resources>

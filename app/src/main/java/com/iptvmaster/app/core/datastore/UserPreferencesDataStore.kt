@@ -98,6 +98,10 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_SKIPPED_UPDATE_VERSION]?.takeIf { it.isNotBlank() }
     }
 
+    val liveMiniPlayerOnBack: Flow<Boolean> = safeData.map { prefs ->
+        prefs[KEY_LIVE_MINI_PLAYER_ON_BACK] ?: true
+    }
+
     val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { it.toPlayerPrefsSnapshot() }
 
     private fun Preferences.toPlayerPrefsSnapshot(): PlayerPrefsSnapshot =
@@ -229,6 +233,10 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setLiveMiniPlayerOnBack(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_LIVE_MINI_PLAYER_ON_BACK] = enabled }
+    }
+
     suspend fun resetTechnicalPreferences() {
         dataStore.edit { prefs ->
             val activeId = prefs[KEY_ACTIVE_PROFILE_ID]
@@ -270,6 +278,7 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_HTTP_TIMEOUT_SECONDS = intPreferencesKey("http_timeout_seconds")
         private val KEY_AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
         private val KEY_SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
+        private val KEY_LIVE_MINI_PLAYER_ON_BACK = booleanPreferencesKey("live_mini_player_on_back")
     }
 }
 

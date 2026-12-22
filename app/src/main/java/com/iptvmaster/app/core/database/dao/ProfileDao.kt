@@ -36,8 +36,23 @@ interface ProfileDao {
         }
     }
 
-    @Query("UPDATE profiles SET lastSyncAtMs = :lastSyncAtMs WHERE id = :profileId")
+    @Query(
+        "UPDATE profiles SET lastSyncAtMs = :lastSyncAtMs, " +
+            "lastLiveSyncAtMs = :lastSyncAtMs, " +
+            "lastVodSyncAtMs = :lastSyncAtMs, " +
+            "lastSeriesSyncAtMs = :lastSyncAtMs " +
+            "WHERE id = :profileId",
+    )
     suspend fun updateLastSync(profileId: Long, lastSyncAtMs: Long)
+
+    @Query("UPDATE profiles SET lastSyncAtMs = :ts, lastLiveSyncAtMs = :ts WHERE id = :profileId")
+    suspend fun updateLastLiveSync(profileId: Long, ts: Long)
+
+    @Query("UPDATE profiles SET lastSyncAtMs = :ts, lastVodSyncAtMs = :ts WHERE id = :profileId")
+    suspend fun updateLastVodSync(profileId: Long, ts: Long)
+
+    @Query("UPDATE profiles SET lastSyncAtMs = :ts, lastSeriesSyncAtMs = :ts WHERE id = :profileId")
+    suspend fun updateLastSeriesSync(profileId: Long, ts: Long)
 
     @Query("DELETE FROM profiles WHERE id = :profileId")
     suspend fun deleteById(profileId: Long)

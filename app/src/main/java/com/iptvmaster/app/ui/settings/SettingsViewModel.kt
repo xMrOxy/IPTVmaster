@@ -95,6 +95,9 @@ class SettingsViewModel @Inject constructor(
     val seekStepSeconds: StateFlow<Int> = userPreferencesDataStore.seekStepSeconds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferencesDataStore.DEFAULT_SEEK_STEP_SECONDS)
 
+    val liveMiniPlayerOnBack: StateFlow<Boolean> = userPreferencesDataStore.liveMiniPlayerOnBack
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     val epgTimeOffsetMinutes: StateFlow<Int> = userPreferencesDataStore.epgTimeOffsetMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -177,6 +180,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setSeekStepSeconds(seconds: Int) {
         viewModelScope.launch { userPreferencesDataStore.setSeekStepSeconds(seconds) }
+    }
+
+    fun setLiveMiniPlayerOnBack(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesDataStore.setLiveMiniPlayerOnBack(enabled) }
     }
 
     fun setEpgTimeOffsetMinutes(minutes: Int) {
