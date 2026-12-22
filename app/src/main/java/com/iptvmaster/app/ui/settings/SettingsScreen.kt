@@ -215,6 +215,7 @@ fun SettingsCategoryScreen(
     val aspectRatio by viewModel.playerAspectRatio.collectAsStateWithLifecycle()
     val audioBoost by viewModel.defaultAudioBoostDb.collectAsStateWithLifecycle()
     val seekStep by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
+    val liveMiniPlayerOnBack by viewModel.liveMiniPlayerOnBack.collectAsStateWithLifecycle()
     val epgOffset by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val autoUpdateEnabled by viewModel.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -468,6 +469,14 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_seek_step_subtitle),
                                 value = stringResource(R.string.settings_seconds_value, seekStep),
                                 onClick = { activeDialog = ActiveDialog.SEEK_STEP },
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_live_mini_player_title),
+                                subtitle = stringResource(R.string.settings_live_mini_player_subtitle),
+                                value = if (liveMiniPlayerOnBack) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
+                                onClick = { viewModel.setLiveMiniPlayerOnBack(!liveMiniPlayerOnBack) },
                             )
                         }
                     }

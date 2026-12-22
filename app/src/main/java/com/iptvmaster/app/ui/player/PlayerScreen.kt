@@ -18,6 +18,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,8 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
@@ -110,6 +114,8 @@ import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
 import com.iptvmaster.app.ui.theme.IptvFocusGlow
+import com.iptvmaster.app.ui.theme.IptvOnSurfaceVariant
+import com.iptvmaster.app.ui.theme.IptvOutline
 import com.iptvmaster.app.ui.theme.IptvPrimary
 import com.iptvmaster.app.ui.theme.IptvPrimaryContainer
 import com.iptvmaster.app.ui.theme.LocalSpacing
@@ -127,9 +133,23 @@ fun PlayerScreen(
     val isInPipMode by viewModel.isInPipMode.collectAsStateWithLifecycle()
     val defaultAspectRatio by viewModel.playerAspectRatio.collectAsStateWithLifecycle()
     val seekStepSeconds by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
+    val liveMiniPlayerOnBack by viewModel.liveMiniPlayerOnBack.collectAsStateWithLifecycle()
+    val currentPlaybackRequest by viewModel.currentPlaybackRequest.collectAsStateWithLifecycle()
+    val liveCategories by viewModel.liveCategories.collectAsStateWithLifecycle()
+    val selectedLiveCategoryId by viewModel.selectedLiveCategoryId.collectAsStateWithLifecycle()
+    val liveChannels by viewModel.liveChannels.collectAsStateWithLifecycle()
+    val currentEpgByChannel by viewModel.currentEpgByChannel.collectAsStateWithLifecycle()
+    val activeChannelEpg by viewModel.activeChannelEpg.collectAsStateWithLifecycle()
+    val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    val activeRequest = currentPlaybackRequest ?: request
+    val isLive = activeRequest.contentType == MediaType.LIVE
+
     var controlsVisible by remember { mutableStateOf(true) }
+    var zapBannerVisible by remember { mutableStateOf(false) }
+    var zapBannerTick by remember { mutableIntStateOf(0) }
+    var isMiniPlayerMode by remember { mutableStateOf(false) }
     var showPlayerMenuDialog by remember { mutableStateOf(false) }
     var showVideoQualityDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
@@ -153,23 +173,34 @@ fun PlayerScreen(
         showAspectRatioDialog ||
         showNerdStatsDialog
 
-    val isLivePaused = request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering
-    val overlayVisible = (controlsVisible || isLivePaused) && !isInPipMode
+    val isLivePaused = isLive && !playerState.isPlaying && !playerState.isBuffering
+    val overlayVisible = (controlsVisible || isLivePaused) && !isInPipMode && !isMiniPlayerMode
 
     LaunchedEffect(request) {
         viewModel.startPlayback(request)
     }
 
     // Auto-hide controls after 5s of inactivity when playing and no dialog is open
-    LaunchedEffect(controlsVisible, playerState.isPlaying, anyDialogOpen, interactionTick) {
-        if (controlsVisible && playerState.isPlaying && !anyDialogOpen) {
+    LaunchedEffect(controlsVisible, playerState.isPlaying, anyDialogOpen, isMiniPlayerMode, interactionTick) {
+        if (controlsVisible && playerState.isPlaying && !anyDialogOpen && !isMiniPlayerMode) {
             delay(5_000L)
             controlsVisible = false
         }
     }
 
+    // Auto-hide lightweight zapping banner without stealing D-pad focus from root
+    LaunchedEffect(zapBannerVisible, zapBannerTick, isMiniPlayerMode, overlayVisible) {
+        if (zapBannerVisible && !isMiniPlayerMode && !overlayVisible) {
+            delay(3_500L)
+            zapBannerVisible = false
+        } else if (isMiniPlayerMode || overlayVisible) {
+            zapBannerVisible = false
+        }
+    }
+
     // Move focus to Play/Pause when overlay appears, and back to root when hidden
-    LaunchedEffect(overlayVisible) {
+    LaunchedEffect(overlayVisible, isMiniPlayerMode) {
+        if (isMiniPlayerMode) return@LaunchedEffect
         if (overlayVisible) {
             delay(60L)
             runCatching { playPauseFocusRequester.requestFocus() }
@@ -218,6 +249,14 @@ fun PlayerScreen(
                 showNerdStatsDialog = false
                 showPlayerMenuDialog = true
             }
+            isMiniPlayerMode -> {
+                viewModel.saveProgressNow()
+                onBack()
+            }
+            isLive && liveMiniPlayerOnBack && !isInPipMode -> {
+                controlsVisible = false
+                isMiniPlayerMode = true
+            }
             controlsVisible && !isLivePaused -> {
                 controlsVisible = false
             }
@@ -228,17 +267,35 @@ fun PlayerScreen(
         }
     }
 
-    Box(
+    val offsetMs = epgOffsetMinutes * 60_000L
+    val adjustedNowMs = System.currentTimeMillis() - offsetMs
+    val currentLiveProgram = if (isLive) {
+        activeChannelEpg.firstOrNull { it.startTimeMs <= adjustedNowMs && it.endTimeMs > adjustedNowMs }
+            ?: activeChannelEpg.firstOrNull { it.endTimeMs > adjustedNowMs }
+    } else {
+        null
+    }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(rootFocusRequester)
             .focusable()
             .onKeyEvent { keyEvent ->
-                if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) {
+                if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN || isMiniPlayerMode) {
                     return@onKeyEvent false
                 }
                 val keyCode = keyEvent.nativeKeyEvent.keyCode
+                if (isLive && !anyDialogOpen && !overlayVisible &&
+                    (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+                ) {
+                    val delta = if (keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else +1
+                    viewModel.zapChannel(delta)
+                    zapBannerVisible = true
+                    zapBannerTick++
+                    return@onKeyEvent true
+                }
                 if (!overlayVisible) {
                     when (keyCode) {
                         KeyEvent.KEYCODE_DPAD_CENTER,
@@ -253,7 +310,7 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_RIGHT,
                         KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
                         -> {
-                            if (request.contentType != MediaType.LIVE) {
+                            if (!isLive) {
                                 viewModel.seekForward()
                             }
                             controlsVisible = true
@@ -263,16 +320,9 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_MEDIA_REWIND,
                         -> {
-                            if (request.contentType != MediaType.LIVE) {
+                            if (!isLive) {
                                 viewModel.seekBackward()
                             }
-                            controlsVisible = true
-                            interactionTick++
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_UP,
-                        KeyEvent.KEYCODE_DPAD_DOWN,
-                        -> {
                             controlsVisible = true
                             interactionTick++
                             true
@@ -293,44 +343,105 @@ fun PlayerScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) {
-                controlsVisible = !controlsVisible
-                interactionTick++
+                if (!isMiniPlayerMode) {
+                    controlsVisible = !controlsVisible
+                    interactionTick++
+                }
             },
     ) {
-        val playerViewModifier = when (activeAspectRatio) {
-            "4_3" -> Modifier
-                .align(Alignment.Center)
-                .fillMaxHeight()
-                .aspectRatio(4f / 3f, matchHeightConstraintsFirst = true)
-            "16_9" -> Modifier
-                .align(Alignment.Center)
-                .fillMaxSize()
-                .aspectRatio(16f / 9f)
-            else -> Modifier.fillMaxSize()
+        val outerPad = 12.dp
+        val panelGap = 12.dp
+        val leftPanelWidth = ((maxWidth - outerPad * 2 - panelGap) * 0.36f).coerceIn(220.dp, 360.dp)
+        val rightColumnWidth = (maxWidth - outerPad * 2 - panelGap - leftPanelWidth).coerceAtLeast(160.dp)
+        val previewWidth = (rightColumnWidth * 0.62f).coerceAtLeast(160.dp)
+        val previewHeight = (previewWidth * 9f / 16f).coerceAtMost((maxHeight - outerPad * 2) * 0.56f)
+
+        val playerContainerModifier = if (isMiniPlayerMode) {
+            Modifier
+                .padding(start = leftPanelWidth + outerPad + panelGap, top = outerPad)
+                .width(previewWidth)
+                .height(previewHeight)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.Black)
+        } else {
+            Modifier.fillMaxSize()
         }
 
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    keepScreenOn = true
-                    player = viewModel.getExoPlayer()
-                }
-            },
-            update = { view ->
-                view.resizeMode = when (activeAspectRatio) {
-                    "fill" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    "16_9", "4_3" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-            },
-            modifier = playerViewModifier,
-        )
+        val playerViewModifier = if (isMiniPlayerMode) {
+            Modifier.fillMaxSize()
+        } else {
+            when (activeAspectRatio) {
+                "4_3" -> Modifier
+                    .align(Alignment.Center)
+                    .fillMaxHeight()
+                    .aspectRatio(4f / 3f, matchHeightConstraintsFirst = true)
+                "16_9" -> Modifier
+                    .align(Alignment.Center)
+                    .fillMaxSize()
+                    .aspectRatio(16f / 9f)
+                else -> Modifier.fillMaxSize()
+            }
+        }
 
-        if (playerState.isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center),
-                color = MaterialTheme.colorScheme.primary,
+        // PlayerView stays mounted at the same tree slot so switching to/from mini-player is seamless.
+        Box(modifier = playerContainerModifier) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        keepScreenOn = true
+                        player = viewModel.getExoPlayer()
+                    }
+                },
+                update = { view ->
+                    view.resizeMode = if (isMiniPlayerMode) {
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    } else {
+                        when (activeAspectRatio) {
+                            "fill" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                            "16_9", "4_3" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        }
+                    }
+                },
+                modifier = playerViewModifier.align(Alignment.Center),
+            )
+
+            if (playerState.isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+
+        if (isMiniPlayerMode && isLive) {
+            LiveMiniPlayerOverlay(
+                activeRequest = activeRequest,
+                categories = liveCategories,
+                selectedCategoryId = selectedLiveCategoryId,
+                channels = liveChannels,
+                currentEpgByChannel = currentEpgByChannel,
+                activeChannelEpg = activeChannelEpg,
+                epgOffsetMinutes = epgOffsetMinutes,
+                leftPanelWidth = leftPanelWidth,
+                outerPadding = outerPad,
+                panelGap = panelGap,
+                previewWidth = previewWidth,
+                previewHeight = previewHeight,
+                onStepCategory = viewModel::stepLiveCategory,
+                onChannelClick = { ch ->
+                    if (ch.id == activeRequest.contentId) {
+                        isMiniPlayerMode = false
+                        controlsVisible = false
+                    } else {
+                        viewModel.switchChannel(ch)
+                    }
+                },
+                onReturnFullscreen = {
+                    isMiniPlayerMode = false
+                    controlsVisible = false
+                },
             )
         }
 
@@ -359,6 +470,69 @@ fun PlayerScreen(
                         ),
                 ) {
                     Text(stringResource(R.string.player_go_back))
+                }
+            }
+        }
+
+        // Lightweight non-focus-stealing zapping HUD shown on D-pad Up/Down channel change
+        AnimatedVisibility(
+            visible = zapBannerVisible && isLive && !overlayVisible && !isMiniPlayerMode && !isInPipMode,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(LocalSpacing.current.md),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Black.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, IptvOutline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = 8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = activeRequest.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val epgLine = if (currentLiveProgram != null) {
+                            "${TimestampUtils.formatLocalTimeHm(currentLiveProgram.startTimeMs + offsetMs)} - ${TimestampUtils.formatLocalTimeHm(currentLiveProgram.endTimeMs + offsetMs)} • ${currentLiveProgram.title}"
+                        } else {
+                            stringResource(R.string.player_mini_epg_empty)
+                        }
+                        Text(
+                            text = epgLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = IptvOnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (liveChannels.size > 1) {
+                    LiveZappingArrows(
+                        onPrev = {
+                            viewModel.zapChannel(-1)
+                            zapBannerTick++
+                        },
+                        onNext = {
+                            viewModel.zapChannel(+1)
+                            zapBannerTick++
+                        },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp),
+                    )
                 }
             }
         }
@@ -400,8 +574,13 @@ fun PlayerScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(text = request.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                            request.subtitle?.takeIf { it.isNotBlank() }?.let {
+                            Text(text = activeRequest.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                            val subtitleLine = if (isLive && currentLiveProgram != null) {
+                                "${TimestampUtils.formatLocalTimeHm(currentLiveProgram.startTimeMs + offsetMs)} - ${TimestampUtils.formatLocalTimeHm(currentLiveProgram.endTimeMs + offsetMs)} • ${currentLiveProgram.title}"
+                            } else {
+                                activeRequest.subtitle?.takeIf { it.isNotBlank() }
+                            }
+                            subtitleLine?.let {
                                 Text(text = it, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                             }
                         }
@@ -428,7 +607,7 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.xl),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (request.contentType != MediaType.LIVE) {
+                    if (!isLive) {
                         PlayerIconButton(
                             onClick = viewModel::seekBackward,
                             icon = Icons.Default.FastRewind,
@@ -441,7 +620,7 @@ fun PlayerScreen(
                         contentDescription = if (playerState.isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_play),
                         modifier = Modifier.focusRequester(playPauseFocusRequester),
                     )
-                    if (request.contentType != MediaType.LIVE) {
+                    if (!isLive) {
                         PlayerIconButton(
                             onClick = viewModel::seekForward,
                             icon = Icons.Default.FastForward,
@@ -450,8 +629,25 @@ fun PlayerScreen(
                     }
                 }
 
+                // Right-side clickable channel zapping arrows for Live TV (touch & TV hint)
+                if (isLive && liveChannels.size > 1) {
+                    LiveZappingArrows(
+                        onPrev = {
+                            viewModel.zapChannel(-1)
+                            interactionTick++
+                        },
+                        onNext = {
+                            viewModel.zapChannel(+1)
+                            interactionTick++
+                        },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp),
+                    )
+                }
+
                 // Bottom Bar: "Torna Live" when Live TV is paused, or Seekbar for VOD / Series
-                if (request.contentType == MediaType.LIVE && !playerState.isPlaying && !playerState.isBuffering) {
+                if (isLive && !playerState.isPlaying && !playerState.isBuffering) {
                     var liveBtnFocused by remember { mutableStateOf(false) }
                     Button(
                         onClick = viewModel::returnToLive,
@@ -470,7 +666,7 @@ fun PlayerScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.player_return_live))
                     }
-                } else if (request.contentType != MediaType.LIVE && playerState.durationMs > 0L) {
+                } else if (!isLive && playerState.durationMs > 0L) {
                     var sliderFocused by remember { mutableStateOf(false) }
                     Column(
                         modifier = Modifier
@@ -693,6 +889,39 @@ fun PlayerScreen(
                 showPlayerMenuDialog = true
             },
         )
+    }
+}
+
+@Composable
+private fun LiveZappingArrows(
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color.Black.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+        modifier = modifier,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(vertical = 4.dp),
+        ) {
+            PlayerIconButton(
+                onClick = onPrev,
+                icon = Icons.Default.KeyboardArrowUp,
+                contentDescription = stringResource(R.string.player_channel_prev_cd),
+                tint = IptvPrimary,
+            )
+            PlayerIconButton(
+                onClick = onNext,
+                icon = Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.player_channel_next_cd),
+                tint = IptvPrimary,
+            )
+        }
     }
 }
 

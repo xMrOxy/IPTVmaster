@@ -353,6 +353,9 @@ class CatalogRepositoryImpl @Inject constructor(
             channelDao.pagingSource(profileId, categoryId)
         }.flow.map { pagingData -> pagingData.map { it.toDomain() } }
 
+    override fun observeChannelsByCategory(profileId: Long, categoryId: String?): Flow<List<Channel>> =
+        channelDao.observeByProfileAndCategory(profileId, categoryId).map { list -> list.map { it.toDomain() } }
+
     override fun observeTopChannels(profileId: Long, limit: Int): Flow<List<Channel>> =
         channelDao.observeTop(profileId, limit).map { list -> list.map { it.toDomain() } }
 

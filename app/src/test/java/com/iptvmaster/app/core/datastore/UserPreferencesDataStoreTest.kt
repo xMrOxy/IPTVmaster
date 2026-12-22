@@ -51,6 +51,12 @@ class UserPreferencesDataStoreTest {
             assertEquals(UserPreferencesDataStore.DEFAULT_USER_AGENT, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+        prefs.liveMiniPlayerOnBack.test {
+            assertEquals(true, awaitItem())
+            prefs.setLiveMiniPlayerOnBack(false)
+            assertEquals(false, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

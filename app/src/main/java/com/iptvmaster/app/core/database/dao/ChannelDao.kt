@@ -21,6 +21,13 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE profileId = :profileId ORDER BY num ASC, name ASC")
     fun observeAllByProfile(profileId: Long): Flow<List<ChannelEntity>>
 
+    @Query(
+        "SELECT * FROM channels " +
+            "WHERE profileId = :profileId AND (:categoryId IS NULL OR categoryId = :categoryId) " +
+            "ORDER BY num ASC, name ASC",
+    )
+    fun observeByProfileAndCategory(profileId: Long, categoryId: String?): Flow<List<ChannelEntity>>
+
     @Query("SELECT * FROM channels WHERE profileId = :profileId ORDER BY num ASC, name ASC LIMIT :limit")
     fun observeTop(profileId: Long, limit: Int = 20): Flow<List<ChannelEntity>>
 
