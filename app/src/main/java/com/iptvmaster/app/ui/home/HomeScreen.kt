@@ -170,6 +170,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f, fill = false),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -187,9 +188,11 @@ fun HomeScreen(
                 if (isWide) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = clockLabel,
+                        text = "$clockLabel  •  ${stringResource(R.string.home_long_press_sync_hint)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -264,19 +267,18 @@ fun HomeScreen(
         }
 
         if (isWide) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     modifier = Modifier
                         .widthIn(max = 980.dp)
                         .fillMaxWidth()
                         .heightIn(max = 250.dp)
-                        .fillMaxHeight(0.78f),
+                        .fillMaxHeight(0.85f),
                     horizontalArrangement = Arrangement.spacedBy(if (config.screenWidthDp >= 900) 20.dp else 14.dp),
                 ) {
                     DashboardHeroCard(
@@ -331,8 +333,6 @@ fun HomeScreen(
                             .focusRequester(seriesRequester),
                     )
                 }
-                Spacer(modifier = Modifier.height(14.dp))
-                LongPressSyncHint()
             }
         } else {
             DashboardHeroCard(
