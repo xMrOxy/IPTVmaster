@@ -236,7 +236,7 @@ fun PlayerScreen(
         }
     }
 
-    BackHandler {
+    val handleSystemBack: () -> Unit = {
         when {
             showVideoQualityDialog -> {
                 showVideoQualityDialog = false
@@ -266,14 +266,15 @@ fun PlayerScreen(
                 showNerdStatsDialog = false
                 showPlayerMenuDialog = true
             }
-            isMiniPlayerMode -> handleBackFromPlayer()
-            isLive && liveMiniPlayerOnBack && !isInPipMode -> handleBackFromPlayer()
+            isMiniPlayerMode || (isLive && liveMiniPlayerOnBack && !isInPipMode) -> handleBackFromPlayer()
             controlsVisible && !isLivePaused -> {
                 controlsVisible = false
             }
             else -> handleBackFromPlayer()
         }
     }
+
+    BackHandler(onBack = handleSystemBack)
 
     val offsetMs = epgOffsetMinutes * 60_000L
     val adjustedNowMs = System.currentTimeMillis() - offsetMs
@@ -290,6 +291,19 @@ fun PlayerScreen(
             .background(Color.Black)
             .focusRequester(rootFocusRequester)
             .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                val native = keyEvent.nativeKeyEvent
+                val keyCode = native.keyCode
+                // Intercept Esc/Back before Compose focus clearing eats the key and breaks D-pad navigation.
+                if (!anyDialogOpen && (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK)) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        handleSystemBack()
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             .onKeyEvent { keyEvent ->
                 if (keyEvent.nativeKeyEvent.action != KeyEvent.ACTION_DOWN || isMiniPlayerMode) {
                     return@onKeyEvent false
