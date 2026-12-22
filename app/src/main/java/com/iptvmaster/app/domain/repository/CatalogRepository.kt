@@ -16,6 +16,8 @@ interface CatalogRepository {
 
     suspend fun syncProfile(profileId: Long): AppResult<Unit>
 
+    suspend fun syncSection(profileId: Long, mediaType: MediaType): AppResult<Unit>
+
     fun observeCategories(profileId: Long, type: MediaType): Flow<List<Category>>
 
     fun observeChannelsPaged(profileId: Long, categoryId: String?): Flow<PagingData<Channel>>

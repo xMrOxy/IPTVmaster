@@ -325,4 +325,5 @@
     <string name="player_mini_now_label">ON NOW</string>
     <string name="player_mini_next_label">UP NEXT</string>
     <string name="player_mini_fullscreen_hint">Tap to return fullscreen</string>
+    <string name="home_updating_status">Updating…</string>
 </resources>

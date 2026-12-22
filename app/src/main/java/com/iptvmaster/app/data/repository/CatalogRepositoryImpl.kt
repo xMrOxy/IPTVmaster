@@ -83,7 +83,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
                 when (profile.type) {
                     ProfileType.XTREAM -> syncXtream(profile)
-                    ProfileType.M3U -> syncM3u(profile)
+                    ProfileType.M3U -> syncM3u(profile, targetType = null)
                 }
                 profileDao.updateLastSync(profileId, System.currentTimeMillis())
             }
@@ -93,6 +93,89 @@ class CatalogRepositoryImpl @Inject constructor(
             result
         }
     }.await()
+
+    override suspend fun syncSection(profileId: Long, mediaType: MediaType): AppResult<Unit> = syncScope.async {
+        syncMutex.withLock {
+            val result = runCatchingAppResult {
+                val profile = profileDao.getById(profileId)?.toDomain()
+                    ?: error("Profile $profileId not found")
+
+                when (profile.type) {
+                    ProfileType.XTREAM -> syncXtreamSingleSection(profile, mediaType)
+                    ProfileType.M3U -> syncM3u(profile, targetType = mediaType)
+                }
+                profileDao.updateLastSync(profileId, System.currentTimeMillis())
+            }
+            if (result is AppResult.Error) {
+                _syncState.value = SyncState.Error(result.message)
+            }
+            result
+        }
+    }.await()
+
+    private suspend fun syncXtreamSingleSection(profile: Profile, mediaType: MediaType) {
+        val playerApiUrl = XtreamUrlBuilder.playerApiUrl(profile.serverUrl)
+        val liveFormat = preferences.preferredLiveFormat.firstOrNull() ?: "m3u8"
+
+        val (catAction, stageCats, stageItems) = when (mediaType) {
+            MediaType.LIVE -> Triple("get_live_categories", "Fetching Live TV categories...", "Syncing Live TV channels...")
+            MediaType.VOD -> Triple("get_vod_categories", "Fetching Movie categories...", "Syncing Movies (VOD)...")
+            MediaType.SERIES -> Triple("get_series_categories", "Fetching Series categories...", "Syncing TV Series...")
+        }
+
+        _syncState.value = SyncState.InProgress(stageCats, 0.2f, targetType = mediaType)
+        val cats = retryWithBackoff {
+            apiService.getCategories(playerApiUrl, profile.username, profile.password, catAction)
+        }.getOrDefault(emptyList())
+        if (cats.isNotEmpty()) {
+            categoryDao.replaceByProfileAndType(
+                profileId = profile.id,
+                type = mediaType.name,
+                categories = cats.mapIndexed { idx, dto -> dto.toEntity(profile.id, mediaType, idx) },
+            )
+        }
+
+        delay(250L)
+        _syncState.value = SyncState.InProgress(stageItems, 0.55f, targetType = mediaType)
+        val count = when (mediaType) {
+            MediaType.LIVE -> {
+                val res = retryWithBackoff {
+                    apiService.getLiveStreams(playerApiUrl, profile.username, profile.password)
+                }
+                val dtos = res.getOrThrow()
+                channelDao.replaceAll(
+                    profile.id,
+                    dtos.map { it.toEntity(profile.id, profile.serverUrl, profile.username, profile.password, liveFormat) },
+                )
+                dtos.size
+            }
+            MediaType.VOD -> {
+                val res = retryWithBackoff {
+                    apiService.getVodStreams(playerApiUrl, profile.username, profile.password)
+                }
+                val dtos = res.getOrThrow()
+                vodDao.replaceAll(
+                    profile.id,
+                    dtos.map { it.toEntity(profile.id, profile.serverUrl, profile.username, profile.password) },
+                )
+                dtos.size
+            }
+            MediaType.SERIES -> {
+                val res = retryWithBackoff {
+                    apiService.getSeries(playerApiUrl, profile.username, profile.password)
+                }
+                val dtos = res.getOrThrow()
+                seriesDao.replaceAll(profile.id, dtos.map { it.toEntity(profile.id) })
+                dtos.size
+            }
+        }
+
+        _syncState.value = SyncState.Completed(
+            channelsCount = if (mediaType == MediaType.LIVE) count else channelDao.countByProfile(profile.id),
+            vodsCount = if (mediaType == MediaType.VOD) count else vodDao.countByProfile(profile.id),
+            seriesCount = if (mediaType == MediaType.SERIES) count else seriesDao.countByProfile(profile.id),
+        )
+    }
 
     private suspend fun syncXtream(profile: Profile) {
         val playerApiUrl = XtreamUrlBuilder.playerApiUrl(profile.serverUrl)
@@ -186,8 +269,8 @@ class CatalogRepositoryImpl @Inject constructor(
         )
     }
 
-    private suspend fun syncM3u(profile: Profile) {
-        _syncState.value = SyncState.InProgress("Downloading M3U playlist...", 0.1f)
+    private suspend fun syncM3u(profile: Profile, targetType: MediaType?) {
+        _syncState.value = SyncState.InProgress("Downloading M3U playlist...", 0.1f, targetType = targetType)
         val responseBody = apiService.downloadStreaming(profile.m3uUrl)
 
         val liveCategories = linkedMapOf<String, CategoryEntity>()
@@ -327,6 +410,7 @@ class CatalogRepositoryImpl @Inject constructor(
                                 stage = "Parsed $total items...",
                                 progress = 0.65f,
                                 itemsProcessed = total,
+                                targetType = targetType,
                             )
                         },
                     )

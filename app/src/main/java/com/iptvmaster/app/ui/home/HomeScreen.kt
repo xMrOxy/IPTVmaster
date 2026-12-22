@@ -1,10 +1,21 @@
 package com.iptvmaster.app.ui.home
 
 import android.content.res.Configuration
+import android.view.KeyEvent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +42,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,18 +50,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +80,7 @@ import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTv
+import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.ui.components.EmptyState
@@ -69,6 +88,11 @@ import com.iptvmaster.app.ui.theme.LocalSpacing
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val BgTop = Color(0xFF0A0E1F)
 private val BgBottom = Color(0xFF10162E)
@@ -146,10 +170,15 @@ fun HomeScreen(
                 )
                 if (isWide) {
                     Spacer(modifier = Modifier.width(12.dp))
+                    val updatedText = if (syncState is SyncState.InProgress) {
+                        stringResource(R.string.home_updating_status)
+                    } else {
+                        stringResource(R.string.home_updated_label, lastUpdatedLabel)
+                    }
                     Text(
-                        text = "$clockLabel  •  ${stringResource(R.string.home_updated_label, lastUpdatedLabel)}",
+                        text = "$clockLabel  •  $updatedText",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = if (syncState is SyncState.InProgress) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.78f),
                     )
                 }
             }
@@ -192,21 +221,8 @@ fun HomeScreen(
             }
         }
 
-        // Sync progress / error banner
-        if (syncState is SyncState.InProgress) {
-            val progress = syncState as SyncState.InProgress
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = progress.stage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF1ED99A),
-                )
-                LinearProgressIndicator(
-                    progress = { progress.progress },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else if (syncState is SyncState.Error) {
+        // Sync error banner only (progress is rendered as liquid fill inside the cards)
+        if (syncState is SyncState.Error) {
             val err = syncState as SyncState.Error
             Text(
                 text = stringResource(R.string.home_sync_error, err.message),
@@ -214,6 +230,12 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+
+        val activeSync = syncState as? SyncState.InProgress
+        val isSyncingLive = activeSync != null && (activeSync.targetType == null || activeSync.targetType == MediaType.LIVE)
+        val isSyncingVod = activeSync != null && (activeSync.targetType == null || activeSync.targetType == MediaType.VOD)
+        val isSyncingSeries = activeSync != null && (activeSync.targetType == null || activeSync.targetType == MediaType.SERIES)
+        val syncProgress = activeSync?.progress ?: 0f
 
         // Main 3 Hero Cards (LIVE TV, FILM, SERIE TV)
         var lastOpenedSection by rememberSaveable { mutableStateOf("live") }
@@ -249,10 +271,13 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_live),
                         icon = Icons.Default.LiveTv,
                         gradientColors = LiveGradient,
+                        isSyncing = isSyncingLive,
+                        syncProgress = syncProgress,
                         onClick = {
                             lastOpenedSection = "live"
                             onOpenLiveTv()
                         },
+                        onLongPress2s = { viewModel.syncSection(MediaType.LIVE) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -262,10 +287,13 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_movies),
                         icon = Icons.Default.PlayCircleOutline,
                         gradientColors = MoviesGradient,
+                        isSyncing = isSyncingVod,
+                        syncProgress = syncProgress,
                         onClick = {
                             lastOpenedSection = "movies"
                             onOpenVod()
                         },
+                        onLongPress2s = { viewModel.syncSection(MediaType.VOD) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -275,10 +303,13 @@ fun HomeScreen(
                         title = stringResource(R.string.home_section_series),
                         icon = Icons.Default.Movie,
                         gradientColors = SeriesGradient,
+                        isSyncing = isSyncingSeries,
+                        syncProgress = syncProgress,
                         onClick = {
                             lastOpenedSection = "series"
                             onOpenSeries()
                         },
+                        onLongPress2s = { viewModel.syncSection(MediaType.SERIES) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -291,10 +322,13 @@ fun HomeScreen(
                 title = stringResource(R.string.home_section_live),
                 icon = Icons.Default.LiveTv,
                 gradientColors = LiveGradient,
+                isSyncing = isSyncingLive,
+                syncProgress = syncProgress,
                 onClick = {
                     lastOpenedSection = "live"
                     onOpenLiveTv()
                 },
+                onLongPress2s = { viewModel.syncSection(MediaType.LIVE) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(175.dp)
@@ -308,10 +342,13 @@ fun HomeScreen(
                     title = stringResource(R.string.home_section_movies),
                     icon = Icons.Default.PlayCircleOutline,
                     gradientColors = MoviesGradient,
+                    isSyncing = isSyncingVod,
+                    syncProgress = syncProgress,
                     onClick = {
                         lastOpenedSection = "movies"
                         onOpenVod()
                     },
+                    onLongPress2s = { viewModel.syncSection(MediaType.VOD) },
                     modifier = Modifier
                         .weight(1f)
                         .height(175.dp)
@@ -321,10 +358,13 @@ fun HomeScreen(
                     title = stringResource(R.string.home_section_series),
                     icon = Icons.Default.Movie,
                     gradientColors = SeriesGradient,
+                    isSyncing = isSyncingSeries,
+                    syncProgress = syncProgress,
                     onClick = {
                         lastOpenedSection = "series"
                         onOpenSeries()
                     },
+                    onLongPress2s = { viewModel.syncSection(MediaType.SERIES) },
                     modifier = Modifier
                         .weight(1f)
                         .height(175.dp)
@@ -355,10 +395,15 @@ fun HomeScreen(
                 text = if (isWide) {
                     stringResource(R.string.home_profile_label, currentProfile.name)
                 } else {
-                    stringResource(R.string.home_profile_updated_label, currentProfile.name, lastUpdatedLabel)
+                    val footerStatus = if (syncState is SyncState.InProgress) {
+                        stringResource(R.string.home_updating_status)
+                    } else {
+                        lastUpdatedLabel
+                    }
+                    stringResource(R.string.home_profile_updated_label, currentProfile.name, footerStatus)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f),
+                color = if (!isWide && syncState is SyncState.InProgress) Color(0xFF1ED99A) else Color.White.copy(alpha = 0.85f),
             )
         }
     }
@@ -369,16 +414,105 @@ private fun DashboardHeroCard(
     title: String,
     icon: ImageVector,
     gradientColors: List<Color>,
+    isSyncing: Boolean,
+    syncProgress: Float,
     onClick: () -> Unit,
+    onLongPress2s: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var isHolding by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    var longPressTriggered by remember { mutableStateOf(false) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isHolding) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 150),
+        label = "heroPressScale",
+    )
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (isSyncing) syncProgress.coerceIn(0.06f, 1f) else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "heroLiquidFill",
+    )
+
+    val wavePhase = if (isSyncing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "heroWave")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "heroWavePhase",
+        ).value
+    } else {
+        0f
+    }
+
+    fun startHoldTimer() {
+        longPressTriggered = false
+        isHolding = true
+        holdJob?.cancel()
+        holdJob = scope.launch {
+            delay(2_000L)
+            longPressTriggered = true
+            isHolding = false
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onLongPress2s()
+        }
+    }
+
+    fun finishHold(triggerClick: Boolean) {
+        holdJob?.cancel()
+        holdJob = null
+        val consumed = longPressTriggered
+        longPressTriggered = false
+        isHolding = false
+        if (triggerClick && !consumed) {
+            onClick()
+        }
+    }
+
     Surface(
         modifier = modifier
+            .scale(scale)
             .clip(RoundedCornerShape(14.dp))
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
-            .clickable(onClick = onClick),
+            .onPreviewKeyEvent { keyEvent ->
+                val native = keyEvent.nativeKeyEvent
+                val isSelect = native.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    native.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    native.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (!isSelect) return@onPreviewKeyEvent false
+
+                when (native.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        if (native.repeatCount == 0) {
+                            startHoldTimer()
+                        }
+                        true
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        finishHold(triggerClick = true)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    startHoldTimer()
+                    val up = waitForUpOrCancellation()
+                    finishHold(triggerClick = up != null)
+                }
+            },
         shape = RoundedCornerShape(14.dp),
         border = if (isFocused) BorderStroke(3.dp, Color.White) else null,
         color = Color.Transparent,
@@ -388,6 +522,66 @@ private fun DashboardHeroCard(
                 .fillMaxSize()
                 .background(Brush.linearGradient(gradientColors)),
         ) {
+            if (isSyncing) {
+                // Darken base card and fill back up with an animated wave using the card's own gradient.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.64f)),
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val baseY = h * (1f - animatedProgress)
+                    val amplitude = (6.dp.toPx()).coerceAtMost(h * 0.08f)
+                    val backWave = Path().apply {
+                        moveTo(0f, h)
+                        val steps = 40
+                        for (i in 0..steps) {
+                            val x = w * (i.toFloat() / steps)
+                            val y = baseY + sin((x / w) * 2f * PI.toFloat() + wavePhase + (PI / 2).toFloat()) * (amplitude * 0.7f)
+                            lineTo(x, y)
+                        }
+                        lineTo(w, h)
+                        close()
+                    }
+                    drawPath(
+                        path = backWave,
+                        brush = Brush.linearGradient(gradientColors),
+                        alpha = 0.42f,
+                    )
+
+                    val frontWave = Path().apply {
+                        moveTo(0f, h)
+                        val crest = Path()
+                        val steps = 40
+                        for (i in 0..steps) {
+                            val x = w * (i.toFloat() / steps)
+                            val y = baseY + sin((x / w) * 2f * PI.toFloat() + wavePhase) * amplitude
+                            if (i == 0) {
+                                lineTo(x, y)
+                                crest.moveTo(x, y)
+                            } else {
+                                lineTo(x, y)
+                                crest.lineTo(x, y)
+                            }
+                        }
+                        lineTo(w, h)
+                        close()
+                        drawPath(
+                            path = this,
+                            brush = Brush.linearGradient(gradientColors),
+                        )
+                        drawPath(
+                            path = crest,
+                            color = Color.White.copy(alpha = 0.28f),
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                    }
+                    frontWave.reset()
+                }
+            }
+
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -405,6 +599,14 @@ private fun DashboardHeroCard(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )
+                if (isSyncing) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${(syncProgress * 100).toInt().coerceIn(0, 100)}%",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.92f),
+                    )
+                }
             }
         }
     }

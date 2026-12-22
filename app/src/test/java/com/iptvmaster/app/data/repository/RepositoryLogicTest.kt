@@ -369,4 +369,65 @@ class RepositoryLogicTest {
         assertTrue(profileRepo.observeProfiles().first().isEmpty())
         assertEquals(null, profileRepo.getActiveProfile())
     }
+
+    @Test
+    fun `CatalogRepository syncSection refreshes only Live TV without wiping cached VOD and Series`() = runTest {
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        val profileId = database.profileDao().insert(
+            ProfileEntity(
+                name = "Xtream Section Demo",
+                type = ProfileType.XTREAM.name,
+                serverUrl = serverUrl,
+                username = "u",
+                password = "p",
+            ),
+        )
+        database.vodDao().insertAll(
+            listOf(
+                com.iptvmaster.app.core.database.entity.VodEntity(
+                    id = 50L,
+                    profileId = profileId,
+                    num = 1,
+                    name = "Cached Movie",
+                    streamUrl = "http://example.com/movie/50.mp4",
+                    categoryId = "Movies",
+                ),
+            ),
+        )
+        database.seriesDao().insertAll(
+            listOf(
+                com.iptvmaster.app.core.database.entity.SeriesEntity(
+                    id = 60L,
+                    profileId = profileId,
+                    num = 1,
+                    name = "Cached Series",
+                    categoryId = "Series",
+                ),
+            ),
+        )
+
+        val catalogRepo = CatalogRepositoryImpl(
+            database = database,
+            profileDao = database.profileDao(),
+            categoryDao = database.categoryDao(),
+            channelDao = database.channelDao(),
+            vodDao = database.vodDao(),
+            seriesDao = database.seriesDao(),
+            episodeDao = database.episodeDao(),
+            apiService = apiService,
+            m3uParser = M3uParser(),
+            preferences = preferences,
+            json = NetworkClientFactory.createJson(),
+            dispatchers = testDispatchers,
+        )
+
+        mockWebServer.enqueue(MockResponse().setBody("""[{"category_id":"1","category_name":"News"}]"""))
+        mockWebServer.enqueue(MockResponse().setBody("""[{"num":1,"name":"New Rai 1","stream_id":11,"category_id":"1"}]"""))
+
+        val res = catalogRepo.syncSection(profileId, MediaType.LIVE)
+        assertTrue(res is AppResult.Success)
+        assertEquals(listOf("New Rai 1"), catalogRepo.observeTopChannels(profileId).first().map { it.name })
+        assertEquals(listOf("Cached Movie"), catalogRepo.observeTopVods(profileId).first().map { it.name })
+        assertEquals(listOf("Cached Series"), catalogRepo.observeTopSeries(profileId).first().map { it.name })
+    }
 }

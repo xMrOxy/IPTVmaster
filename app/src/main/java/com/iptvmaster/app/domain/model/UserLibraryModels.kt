@@ -44,6 +44,7 @@ sealed interface SyncState {
         val stage: String,
         val progress: Float,
         val itemsProcessed: Int = 0,
+        val targetType: MediaType? = null,
     ) : SyncState
 
     data class Completed(

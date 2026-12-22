@@ -325,4 +325,5 @@
     <string name="player_mini_now_label">IN ONDA</string>
     <string name="player_mini_next_label">A SEGUIRE</string>
     <string name="player_mini_fullscreen_hint">Tocca per schermo intero</string>
+    <string name="home_updating_status">Aggiornamento…</string>
 </resources>
