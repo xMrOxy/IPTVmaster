@@ -57,7 +57,7 @@
     <string name="home_expiration_unlimited">Unlimited</string>
     <string name="home_profile_label">Profile: %1$s</string>
     <string name="home_profile_updated_label">Profile: %1$s • Updated: %2$s</string>
-    <string name="home_long_press_sync_hint">Hold a category for 2s to refresh it</string>
+    <string name="home_long_press_sync_hint">Hold 2s to refresh</string>
 
     <!-- Catalog Browser Scaffold -->
     <string name="catalog_categories">CATEGORIES</string>
