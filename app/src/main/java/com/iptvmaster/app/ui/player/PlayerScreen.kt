@@ -219,6 +219,23 @@ fun PlayerScreen(
         }
     }
 
+    val handleBackFromPlayer: () -> Unit = {
+        when {
+            isMiniPlayerMode -> {
+                viewModel.saveProgressNow()
+                onBack()
+            }
+            isLive && liveMiniPlayerOnBack && !isInPipMode -> {
+                controlsVisible = false
+                isMiniPlayerMode = true
+            }
+            else -> {
+                viewModel.saveProgressNow()
+                onBack()
+            }
+        }
+    }
+
     BackHandler {
         when {
             showVideoQualityDialog -> {
@@ -249,21 +266,12 @@ fun PlayerScreen(
                 showNerdStatsDialog = false
                 showPlayerMenuDialog = true
             }
-            isMiniPlayerMode -> {
-                viewModel.saveProgressNow()
-                onBack()
-            }
-            isLive && liveMiniPlayerOnBack && !isInPipMode -> {
-                controlsVisible = false
-                isMiniPlayerMode = true
-            }
+            isMiniPlayerMode -> handleBackFromPlayer()
+            isLive && liveMiniPlayerOnBack && !isInPipMode -> handleBackFromPlayer()
             controlsVisible && !isLivePaused -> {
                 controlsVisible = false
             }
-            else -> {
-                viewModel.saveProgressNow()
-                onBack()
-            }
+            else -> handleBackFromPlayer()
         }
     }
 
@@ -565,10 +573,7 @@ fun PlayerScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PlayerIconButton(
-                            onClick = {
-                                viewModel.saveProgressNow()
-                                onBack()
-                            },
+                            onClick = handleBackFromPlayer,
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
                         )
