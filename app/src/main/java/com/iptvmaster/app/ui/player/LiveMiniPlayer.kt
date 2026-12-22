@@ -178,14 +178,15 @@ internal fun LiveMiniPlayerOverlay(
                             val isActive = channel.id == activeRequest.contentId
                             val epg = channel.epgChannelId?.let { currentEpgByChannel[it] }
                             val attachFocus = idx == activeIndex || (activeIndex < 0 && idx == 0)
-                            MiniChannelRow(
-                                channel = channel,
-                                currentProgram = epg,
-                                epgOffsetMs = offsetMs,
-                                isActive = isActive,
-                                onClick = { onChannelClick(channel) },
-                                modifier = if (attachFocus) Modifier.focusRequester(activeFocusRequester) else Modifier,
-                            )
+                                MiniChannelRow(
+                                    channel = channel,
+                                    currentProgram = epg,
+                                    epgOffsetMs = offsetMs,
+                                    adjustedNowMs = adjustedNowMs,
+                                    isActive = isActive,
+                                    onClick = { onChannelClick(channel) },
+                                    modifier = if (attachFocus) Modifier.focusRequester(activeFocusRequester) else Modifier,
+                                )
                         }
                     }
                 }
@@ -269,8 +270,8 @@ internal fun LiveMiniPlayerOverlay(
                             .fillMaxWidth()
                             .height(3.dp)
                             .clip(RoundedCornerShape(999.dp)),
-                        color = IptvPrimary,
-                        trackColor = Color.White.copy(alpha = 0.14f),
+                        color = LiveEpgAccent,
+                        trackColor = Color.White.copy(alpha = 0.15f),
                     )
                 }
             }
@@ -402,11 +403,14 @@ private fun CategoryStepButton(
     }
 }
 
+private val LiveEpgAccent = Color(0xFF1ED99A)
+
 @Composable
 private fun MiniChannelRow(
     channel: Channel,
     currentProgram: EpgProgram?,
     epgOffsetMs: Long,
+    adjustedNowMs: Long,
     isActive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -494,6 +498,19 @@ private fun MiniChannelRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val progProgress = currentProgram?.progressFraction(adjustedNowMs) ?: 0f
+                if (progProgress > 0f) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { progProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = LiveEpgAccent,
+                        trackColor = Color.White.copy(alpha = 0.15f),
+                    )
+                }
             }
         }
     }
