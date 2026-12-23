@@ -102,6 +102,10 @@ class UserPreferencesDataStore @Inject constructor(
         prefs[KEY_LIVE_MINI_PLAYER_ON_BACK] ?: true
     }
 
+    val autoSyncOnStartup: Flow<Boolean> = safeData.map { prefs ->
+        prefs[KEY_AUTO_SYNC_ON_STARTUP] ?: false
+    }
+
     val playerPrefsSnapshot: Flow<PlayerPrefsSnapshot> = safeData.map { it.toPlayerPrefsSnapshot() }
 
     private fun Preferences.toPlayerPrefsSnapshot(): PlayerPrefsSnapshot =
@@ -237,6 +241,10 @@ class UserPreferencesDataStore @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_LIVE_MINI_PLAYER_ON_BACK] = enabled }
     }
 
+    suspend fun setAutoSyncOnStartup(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_AUTO_SYNC_ON_STARTUP] = enabled }
+    }
+
     suspend fun resetTechnicalPreferences() {
         dataStore.edit { prefs ->
             val activeId = prefs[KEY_ACTIVE_PROFILE_ID]
@@ -279,6 +287,7 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
         private val KEY_SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
         private val KEY_LIVE_MINI_PLAYER_ON_BACK = booleanPreferencesKey("live_mini_player_on_back")
+        private val KEY_AUTO_SYNC_ON_STARTUP = booleanPreferencesKey("auto_sync_on_startup")
     }
 }
 

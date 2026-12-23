@@ -58,6 +58,8 @@ import com.iptvmaster.app.core.update.AppUpdateInfo
 import com.iptvmaster.app.core.update.AppUpdateManager
 import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.PlaybackRequest
+import com.iptvmaster.app.domain.model.SyncState
+import com.iptvmaster.app.domain.repository.CatalogRepository
 import com.iptvmaster.app.domain.repository.ProfileRepository
 import com.iptvmaster.app.ui.components.AppUpdateDialog
 import com.iptvmaster.app.ui.home.HomeScreen
@@ -88,7 +90,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
-    profileRepository: ProfileRepository,
+    private val profileRepository: ProfileRepository,
+    private val catalogRepository: CatalogRepository,
     private val userPreferencesDataStore: UserPreferencesDataStore,
     private val appUpdateManager: AppUpdateManager,
 ) : ViewModel() {
@@ -112,6 +115,12 @@ class AppShellViewModel @Inject constructor(
             if (userPreferencesDataStore.autoUpdateCheckEnabled.first()) {
                 appUpdateManager.checkForUpdates(manual = false)
             }
+        }
+        viewModelScope.launch {
+            if (!userPreferencesDataStore.autoSyncOnStartup.first()) return@launch
+            val profile = profileRepository.observeActiveProfile().first() ?: return@launch
+            if (catalogRepository.syncState.first() is SyncState.InProgress) return@launch
+            catalogRepository.syncProfile(profile.id)
         }
     }
 

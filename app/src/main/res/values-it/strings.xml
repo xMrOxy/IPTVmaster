@@ -152,6 +152,8 @@
     <string name="settings_sync_error_subtitle">Ultimo tentativo fallito. Premi per riprovare.</string>
     <string name="settings_sync_action">Sincronizza ora</string>
     <string name="settings_sync_action_running">In corso…</string>
+    <string name="settings_auto_sync_title">Aggiorna categorie all\'avvio</string>
+    <string name="settings_auto_sync_subtitle">Sincronizza automaticamente Live TV, Film e Serie TV all\'apertura dell\'app (disattivo di default)</string>
     <string name="settings_profile_title">Cambia profilo</string>
     <string name="settings_profile_none">Nessun profilo</string>
     <string name="settings_profile_subtitle">Profilo attivo: %1$s. Gestisci o aggiungi liste IPTV.</string>
