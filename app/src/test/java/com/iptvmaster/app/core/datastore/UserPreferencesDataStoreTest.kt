@@ -57,6 +57,12 @@ class UserPreferencesDataStoreTest {
             assertEquals(false, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+        prefs.autoSyncOnStartup.test {
+            assertEquals(false, awaitItem())
+            prefs.setAutoSyncOnStartup(true)
+            assertEquals(true, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
@@ -96,6 +102,7 @@ class UserPreferencesDataStoreTest {
         prefs.setSubtitlesEnabled(true)
         prefs.setEpgTimeOffsetMinutes(60)
         prefs.setPlayerUserAgent("CustomPlayer/2.0")
+        prefs.setAutoSyncOnStartup(true)
 
         prefs.clearAll()
 
@@ -117,6 +124,10 @@ class UserPreferencesDataStoreTest {
         }
         prefs.playerUserAgent.test {
             assertEquals(UserPreferencesDataStore.DEFAULT_USER_AGENT, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+        prefs.autoSyncOnStartup.test {
+            assertEquals(false, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }

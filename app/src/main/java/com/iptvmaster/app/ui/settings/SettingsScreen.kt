@@ -218,6 +218,7 @@ fun SettingsCategoryScreen(
     val liveMiniPlayerOnBack by viewModel.liveMiniPlayerOnBack.collectAsStateWithLifecycle()
     val epgOffset by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
     val autoUpdateEnabled by viewModel.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
+    val autoSyncOnStartup by viewModel.autoSyncOnStartup.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val catalogStats by viewModel.catalogStats.collectAsStateWithLifecycle()
     val maintenanceStatus by viewModel.maintenanceStatus.collectAsStateWithLifecycle()
@@ -328,6 +329,14 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_sync_subtitle),
                                 value = syncValue,
                                 onClick = viewModel::syncNow,
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_auto_sync_title),
+                                subtitle = stringResource(R.string.settings_auto_sync_subtitle),
+                                value = if (autoSyncOnStartup) stringResource(R.string.settings_on) else stringResource(R.string.settings_off),
+                                onClick = { viewModel.setAutoSyncOnStartup(!autoSyncOnStartup) },
                             )
                         }
                         item {

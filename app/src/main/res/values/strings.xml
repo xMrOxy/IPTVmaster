@@ -152,6 +152,8 @@
     <string name="settings_sync_error_subtitle">Last attempt failed. Press to retry.</string>
     <string name="settings_sync_action">Sync now</string>
     <string name="settings_sync_action_running">In progress…</string>
+    <string name="settings_auto_sync_title">Auto-refresh catalog on startup</string>
+    <string name="settings_auto_sync_subtitle">Automatically sync Live TV, Movies and Series when opening the app (off by default)</string>
     <string name="settings_profile_title">Switch profile</string>
     <string name="settings_profile_none">No profile</string>
     <string name="settings_profile_subtitle">Active profile: %1$s. Manage or add IPTV lists.</string>

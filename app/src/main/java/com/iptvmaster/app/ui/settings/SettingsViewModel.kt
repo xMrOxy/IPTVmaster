@@ -104,6 +104,9 @@ class SettingsViewModel @Inject constructor(
     val autoUpdateCheckEnabled: StateFlow<Boolean> = userPreferencesDataStore.autoUpdateCheckEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val autoSyncOnStartup: StateFlow<Boolean> = userPreferencesDataStore.autoSyncOnStartup
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val updateState: StateFlow<AppUpdateState> = appUpdateManager.state
 
     private val _maintenanceStatus = MutableStateFlow<String?>(null)
@@ -192,6 +195,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoUpdateCheckEnabled(enabled: Boolean) {
         viewModelScope.launch { userPreferencesDataStore.setAutoUpdateCheckEnabled(enabled) }
+    }
+
+    fun setAutoSyncOnStartup(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesDataStore.setAutoSyncOnStartup(enabled) }
     }
 
     fun checkForUpdatesNow() {
