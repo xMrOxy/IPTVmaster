@@ -83,9 +83,8 @@ fun AppUpdateDialog(
                     val notes = state.info.releaseNotes.ifBlank {
                         stringResource(R.string.update_notes_empty)
                     }
-                    Text(
-                        text = notes,
-                        style = MaterialTheme.typography.bodyMedium,
+                    MarkdownText(
+                        markdown = notes,
                         color = Color.White.copy(alpha = 0.82f),
                     )
                 },
