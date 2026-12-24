@@ -1,6 +1,8 @@
 package com.iptvmaster.app.ui.vod
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,10 +60,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +100,7 @@ import com.iptvmaster.app.ui.theme.IptvSurfaceVariant
 import com.iptvmaster.app.ui.theme.IptvTertiary
 import com.iptvmaster.app.ui.theme.LocalSpacing
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -141,6 +146,7 @@ fun VodDetailScreen(
     val merged = remember(vod, tmdb) { mergeVodWithTmdb(vod, tmdb) }
 
     LaunchedEffect(vod.id) {
+        delay(60L)
         runCatching { playFocusRequester.requestFocus() }
     }
 
@@ -552,6 +558,35 @@ private fun ActionButtonsRow(
             )
         }
 
+        var favFocused by remember { mutableStateOf(false) }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (favFocused) IptvSurfaceElevated else IptvSurfaceVariant,
+            border = BorderStroke(
+                width = if (favFocused) 2.5.dp else 1.dp,
+                color = if (favFocused) IptvFocusBorder else IptvOutline.copy(alpha = 0.6f),
+            ),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .onFocusChanged { favFocused = it.isFocused }
+                .clickable(role = Role.Button, onClick = onToggleFavorite),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = if (isFavorite) {
+                        stringResource(R.string.vod_remove_favorite_cd)
+                    } else {
+                        stringResource(R.string.vod_add_favorite_cd)
+                    },
+                    tint = if (isFavorite) Color(0xFFE83A5F) else IptvOnSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        // Render Trailer last so Favorite never shifts position when TMDB responds.
         if (hasTrailer) {
             var trailerFocused by remember { mutableStateOf(false) }
             Surface(
@@ -564,7 +599,7 @@ private fun ActionButtonsRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .onFocusChanged { trailerFocused = it.isFocused }
-                    .clickable(onClick = onOpenTrailer),
+                    .clickable(role = Role.Button, onClick = onOpenTrailer),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
@@ -583,34 +618,6 @@ private fun ActionButtonsRow(
                         color = IptvOnSurface,
                     )
                 }
-            }
-        }
-
-        var favFocused by remember { mutableStateOf(false) }
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = if (favFocused) IptvSurfaceElevated else IptvSurfaceVariant,
-            border = BorderStroke(
-                width = if (favFocused) 2.5.dp else 1.dp,
-                color = if (favFocused) IptvFocusBorder else IptvOutline.copy(alpha = 0.6f),
-            ),
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .onFocusChanged { favFocused = it.isFocused }
-                .clickable(onClick = onToggleFavorite),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = if (isFavorite) {
-                        stringResource(R.string.vod_remove_favorite_cd)
-                    } else {
-                        stringResource(R.string.vod_add_favorite_cd)
-                    },
-                    tint = if (isFavorite) Color(0xFFE83A5F) else IptvOnSurface,
-                    modifier = Modifier.size(20.dp),
-                )
             }
         }
     }
@@ -647,6 +654,11 @@ private fun PlotAndDirectorBlock(merged: MergedVodDetail) {
 @Composable
 private fun CastMemberCard(actor: CastMember) {
     var focused by remember { mutableStateOf(false) }
+    val cardScale by animateFloatAsState(
+        targetValue = if (focused) 1.04f else 1f,
+        animationSpec = tween(durationMillis = 150),
+        label = "castCardScale",
+    )
     val shape = RoundedCornerShape(12.dp)
     Surface(
         shape = shape,
@@ -657,6 +669,10 @@ private fun CastMemberCard(actor: CastMember) {
         ),
         modifier = Modifier
             .width(138.dp)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .clip(shape)
             .onFocusChanged { focused = it.isFocused }
             .focusable(),

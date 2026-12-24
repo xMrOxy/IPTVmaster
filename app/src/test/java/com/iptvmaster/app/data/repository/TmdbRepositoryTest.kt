@@ -3,7 +3,12 @@ package com.iptvmaster.app.data.repository
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.network.NetworkClientFactory
 import com.iptvmaster.app.core.network.TmdbApiService
+import com.iptvmaster.app.core.network.TmdbVideoDto
+import com.iptvmaster.app.domain.model.CastMember
+import com.iptvmaster.app.domain.model.TmdbMovieEnrichment
 import com.iptvmaster.app.domain.model.VodItem
+import com.iptvmaster.app.ui.vod.formatDurationLabel
+import com.iptvmaster.app.ui.vod.mergeVodWithTmdb
 import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,6 +64,68 @@ class TmdbRepositoryTest {
         )
         assertEquals("Inception", title2)
         assertEquals(2010, year2)
+
+        // Future year embedded in title must NOT be stripped as release year.
+        val (title3, year3) = TmdbRepository.cleanTitleAndExtractYear(
+            "Blade Runner 2049",
+        )
+        assertEquals("Blade Runner 2049", title3)
+        assertNull(year3)
+    }
+
+    @Test
+    fun selectBestTrailerKey_rejectsMalformedYoutubeKeys() {
+        val key = TmdbRepository.selectBestTrailerKey(
+            videos = listOf(
+                TmdbVideoDto(key = "abc?rel=0&x=1", site = "YouTube", type = "Trailer", official = true, iso6391 = "it"),
+                TmdbVideoDto(key = "YoHD9XEInc0", site = "YouTube", type = "Teaser", official = false, iso6391 = "en"),
+            ),
+            preferredLangCode = "it",
+        )
+        assertEquals("YoHD9XEInc0", key)
+    }
+
+    @Test
+    fun mergeVodWithTmdb_prefersProviderMetadataAndFillsGapsFromTmdb() {
+        val vod = VodItem(
+            id = 1L,
+            profileId = 1L,
+            num = 1,
+            name = "Sample",
+            streamUrl = "https://example.com/s.mp4",
+            categoryId = "1",
+            plot = "Provider plot",
+            rating = null,
+            releaseDate = null,
+            duration = null,
+            durationSecs = null,
+            genre = null,
+            director = null,
+            cast = "Fallback cast",
+        )
+        val tmdb = TmdbMovieEnrichment(
+            tmdbId = 99L,
+            rating = 7.4,
+            releaseYear = "2020",
+            runtimeMinutes = 95,
+            genres = listOf("Drama", "Sci-Fi"),
+            plot = "TMDB plot",
+            director = "Jane Doe",
+            posterUrl = "https://image.tmdb.org/t/p/w500/p.jpg",
+            backdropUrl = "https://image.tmdb.org/t/p/w1280/b.jpg",
+            cast = listOf(CastMember(id = 1L, name = "Actor One", character = "Hero", profileUrl = null)),
+            trailerYoutubeKey = "YoHD9XEInc0",
+        )
+
+        val merged = mergeVodWithTmdb(vod, tmdb)
+        assertEquals("Provider plot", merged.plot)
+        assertEquals("7.4", merged.ratingLabel)
+        assertEquals("2020", merged.releaseYear)
+        assertEquals("01:35:00", merged.durationLabel)
+        assertEquals(listOf("Drama", "Sci-Fi"), merged.genres)
+        assertEquals("Jane Doe", merged.director)
+        assertEquals(1, merged.castMembers.size)
+        assertEquals("01:06:15", formatDurationLabel(null, 3975L, 95))
     }
 
     @Test

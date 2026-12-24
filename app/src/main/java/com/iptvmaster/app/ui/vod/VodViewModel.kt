@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -123,8 +124,11 @@ class VodViewModel @Inject constructor(
         _isFavoritesSelected.value = true
     }
 
+    private var loadDetailJob: Job? = null
+
     fun loadDetail(vodId: Long, locale: Locale = Locale.getDefault()) {
-        viewModelScope.launch {
+        loadDetailJob?.cancel()
+        loadDetailJob = viewModelScope.launch {
             val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
             if (_detailItem.value?.id != vodId) {
                 _detailTmdb.value = null

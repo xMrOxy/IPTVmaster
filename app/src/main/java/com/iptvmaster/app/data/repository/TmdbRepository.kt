@@ -8,8 +8,10 @@ import com.iptvmaster.app.core.network.TmdbVideoDto
 import com.iptvmaster.app.domain.model.CastMember
 import com.iptvmaster.app.domain.model.TmdbMovieEnrichment
 import com.iptvmaster.app.domain.model.VodItem
+import java.util.Calendar
+import java.util.Collections
+import java.util.LinkedHashMap
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.withContext
@@ -19,7 +21,12 @@ class TmdbRepository @Inject constructor(
     private val apiService: TmdbApiService,
     private val dispatchers: DispatcherProvider,
 ) {
-    private val cache = ConcurrentHashMap<String, TmdbMovieEnrichment>()
+    private val cache: MutableMap<String, TmdbMovieEnrichment> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, TmdbMovieEnrichment>(MAX_CACHE_ENTRIES, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TmdbMovieEnrichment>?): Boolean =
+                size > MAX_CACHE_ENTRIES
+        },
+    )
 
     suspend fun enrichMovie(
         vod: VodItem,
@@ -168,6 +175,10 @@ class TmdbRepository @Inject constructor(
         private const val IMAGE_BASE_POSTER = "https://image.tmdb.org/t/p/w500"
         private const val IMAGE_BASE_BACKDROP = "https://image.tmdb.org/t/p/w1280"
         private const val MAX_CAST_MEMBERS = 12
+        private const val MAX_CACHE_ENTRIES = 100
+        private val YOUTUBE_KEY_REGEX = Regex("""^[A-Za-z0-9_-]{6,20}$""")
+
+        internal fun isValidYoutubeKey(key: String): Boolean = YOUTUBE_KEY_REGEX.matches(key)
 
         private val LEADING_PROVIDER_PREFIX = Regex(
             """^\s*(?:\[[^\]]*\]|\([^)]*\)|[A-Z]{2,4}\s*[:|\-–]\s*)+""",
@@ -198,26 +209,33 @@ class TmdbRepository @Inject constructor(
             rawName: String,
             releaseDate: String? = null,
         ): Pair<String, Int?> {
+            val maxValidYear = Calendar.getInstance().get(Calendar.YEAR) + 1
             var title = rawName.trim()
-            var year = releaseDate?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2099 }
+            var year = releaseDate?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..maxValidYear }
 
             title = title.replace(LEADING_PROVIDER_PREFIX, "").trim()
             title = title.replace(BRACKET_TAG, " ")
 
             YEAR_IN_PARENS.find(title)?.let { match ->
-                if (year == null) {
-                    year = match.groupValues[1].toIntOrNull()
+                val candidate = match.groupValues[1].toIntOrNull()
+                if (candidate != null && candidate in 1900..maxValidYear) {
+                    if (year == null) {
+                        year = candidate
+                    }
+                    title = title.removeRange(match.range)
                 }
-                title = title.removeRange(match.range)
             }
 
             title = title.replace(QUALITY_TOKEN, " ")
 
             TRAILING_YEAR.find(title)?.let { match ->
-                if (year == null) {
-                    year = match.groupValues[1].toIntOrNull()
+                val candidate = match.groupValues[1].toIntOrNull()
+                if (candidate != null && candidate in 1900..maxValidYear) {
+                    if (year == null) {
+                        year = candidate
+                    }
+                    title = title.removeRange(match.range)
                 }
-                title = title.removeRange(match.range)
             }
 
             title = title
@@ -232,7 +250,7 @@ class TmdbRepository @Inject constructor(
             preferredLangCode: String,
         ): String? {
             val youtube = videos.filter {
-                it.site.equals("YouTube", ignoreCase = true) && it.key.isNotBlank()
+                it.site.equals("YouTube", ignoreCase = true) && isValidYoutubeKey(it.key)
             }
             if (youtube.isEmpty()) return null
 

@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -53,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.iptvmaster.app.R
+import com.iptvmaster.app.data.repository.TmdbRepository
 import com.iptvmaster.app.ui.theme.IptvOnSurface
 import com.iptvmaster.app.ui.theme.IptvOutline
 import com.iptvmaster.app.ui.theme.IptvPrimary
@@ -65,15 +64,46 @@ fun TrailerPlayerDialog(
     youtubeKey: String,
     onDismiss: () -> Unit,
 ) {
+    if (!TmdbRepository.isValidYoutubeKey(youtubeKey)) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+
     val context = LocalContext.current
     val config = LocalConfiguration.current
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.screenWidthDp >= 600
+    val headerHeightDp = 56.dp
     val maxWidthDp = (config.screenWidthDp * if (isLandscape) 0.70f else 0.90f).dp
     val maxHeightDp = (config.screenHeightDp * 0.70f).dp
+    val maxVideoHeightDp = (maxHeightDp - headerHeightDp).coerceAtLeast(140.dp)
+    // Keep exact 16:9 ratio while respecting BOTH 70% width and 70% height bounds.
+    val videoWidthDp = minOf(maxWidthDp, maxVideoHeightDp * (16f / 9f))
     val closeFocusRequester = remember { FocusRequester() }
 
-    val embedUrl = remember(youtubeKey) {
-        "https://www.youtube-nocookie.com/embed/$youtubeKey?autoplay=1&rel=0&playsinline=1&modestbranding=1"
+    val baseUrl = remember(context.packageName) { "https://${context.packageName}/" }
+    val embedHtml = remember(youtubeKey) {
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <meta name="referrer" content="strict-origin-when-cross-origin" />
+          <style>
+            html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+            iframe { border: 0; width: 100%; height: 100%; }
+          </style>
+        </head>
+        <body>
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/$youtubeKey?autoplay=1&rel=0&playsinline=1&modestbranding=1"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen>
+          </iframe>
+        </body>
+        </html>
+        """.trimIndent()
     }
     val watchUrl = remember(youtubeKey) {
         "https://www.youtube.com/watch?v=$youtubeKey"
@@ -102,8 +132,9 @@ fun TrailerPlayerDialog(
         }
     }
 
-    DisposableEffect(webView, embedUrl) {
-        webView.loadUrl(embedUrl)
+    DisposableEffect(webView, embedHtml, baseUrl) {
+        // Explicit HTTPS baseUrl supplies a valid Referer header to avoid YouTube Error 153.
+        webView.loadDataWithBaseURL(baseUrl, embedHtml, "text/html", "utf-8", null)
         onDispose {
             runCatching {
                 webView.stopLoading()
@@ -134,10 +165,7 @@ fun TrailerPlayerDialog(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier
-                    .widthIn(max = maxWidthDp)
-                    .heightIn(max = maxHeightDp)
-                    .fillMaxWidth(if (isLandscape) 0.70f else 0.90f),
+                modifier = Modifier.width(videoWidthDp),
                 shape = RoundedCornerShape(16.dp),
                 color = IptvSurface,
                 border = BorderStroke(1.dp, IptvOutline.copy(alpha = 0.65f)),
@@ -147,7 +175,7 @@ fun TrailerPlayerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -202,15 +230,12 @@ fun TrailerPlayerDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = (maxHeightDp - 56.dp).coerceAtLeast(180.dp))
                             .aspectRatio(16f / 9f)
                             .background(Color.Black),
                     ) {
                         AndroidView(
                             factory = { webView },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(),
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
