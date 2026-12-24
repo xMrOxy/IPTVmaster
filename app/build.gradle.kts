@@ -21,6 +21,22 @@ android {
         versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val localProps = Properties().apply {
+            val file = rootProject.file("local.properties")
+            if (file.isFile) file.inputStream().use(::load)
+        }
+        val keystorePropsForConfig = Properties().apply {
+            val file = rootProject.file("keystore.properties")
+            if (file.isFile) file.inputStream().use(::load)
+        }
+        val tmdbApiKey = System.getenv("TMDB_API_KEY")
+            ?.takeIf { it.isNotBlank() }
+            ?: localProps.getProperty("TMDB_API_KEY")?.takeIf { it.isNotBlank() }
+            ?: keystorePropsForConfig.getProperty("TMDB_API_KEY")?.takeIf { it.isNotBlank() }
+            ?: ""
+        val escapedTmdbApiKey = tmdbApiKey.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "TMDB_API_KEY", "\"$escapedTmdbApiKey\"")
     }
 
     signingConfigs {

@@ -112,6 +112,11 @@
     <string name="vod_detail_director">Director: %1$s</string>
     <string name="vod_detail_plot">Plot</string>
     <string name="vod_detail_cast">Cast</string>
+    <string name="vod_detail_trailer">Trailer</string>
+    <string name="vod_detail_cast_count">%1$d main cast</string>
+    <string name="vod_detail_director_label">Director:</string>
+    <string name="vod_trailer_open_youtube">Open in YouTube</string>
+    <string name="vod_trailer_dialog_title">%1$s — Trailer</string>
 
     <!-- Series -->
     <string name="series_title">TV Series</string>
@@ -154,6 +159,9 @@
     <string name="settings_sync_action_running">In progress…</string>
     <string name="settings_auto_sync_title">Auto-refresh catalog on startup</string>
     <string name="settings_auto_sync_subtitle">Automatically sync Live TV, Movies and Series when opening the app (off by default)</string>
+    <string name="settings_credits_title">Credits</string>
+    <string name="settings_credits_subtitle">Third-party attributions and licenses.</string>
+    <string name="settings_credits_tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="settings_profile_title">Switch profile</string>
     <string name="settings_profile_none">No profile</string>
     <string name="settings_profile_subtitle">Active profile: %1$s. Manage or add IPTV lists.</string>
