@@ -164,6 +164,7 @@ fun SeriesScreen(
                                 Text(
                                     text = fav.title,
                                     style = MaterialTheme.typography.labelMedium,
+                                    minLines = 2,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(LocalSpacing.current.xs),
@@ -225,15 +226,14 @@ fun SeriesScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    item.subtitle?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
+                                    Text(
+                                        text = item.subtitle.orEmpty(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minLines = 1,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
@@ -299,6 +299,7 @@ fun SeriesScreen(
                             Text(
                                 text = item.name,
                                 style = MaterialTheme.typography.labelMedium,
+                                minLines = 2,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(LocalSpacing.current.xs),
