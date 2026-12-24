@@ -201,13 +201,16 @@ fun VodDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = if (isWide) 28.dp else LocalSpacing.current.md,
-                    vertical = if (isWide) 12.dp else LocalSpacing.current.sm,
+                    vertical = if (isWide) 8.dp else LocalSpacing.current.sm,
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 14.dp),
         ) {
             // Plain back button matching the rest of the app.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.action_back),
@@ -245,7 +248,7 @@ fun VodDetailScreen(
                         posterUrl = merged.posterUrl,
                         title = vod.name,
                         modifier = Modifier
-                            .width(190.dp)
+                            .width(164.dp)
                             .aspectRatio(2f / 3f),
                     )
                     MovieInfoColumn(
@@ -304,7 +307,7 @@ fun VodDetailScreen(
 
             // Cast section (TMDB portrait cards or provider text fallback).
             if (merged.castMembers.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -323,7 +326,7 @@ fun VodDetailScreen(
                     }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
                     ) {
                         items(
                             items = merged.castMembers,
@@ -656,12 +659,11 @@ private fun CastMemberCard(actor: CastMember) {
             color = if (focused) IptvFocusBorder else IptvOutline.copy(alpha = 0.45f),
         ),
         modifier = Modifier
-            .width(122.dp)
+            .width(114.dp)
             .graphicsLayer {
                 scaleX = cardScale
                 scaleY = cardScale
             }
-            .clip(shape)
             .onFocusChanged { focused = it.isFocused }
             .focusable(),
     ) {
