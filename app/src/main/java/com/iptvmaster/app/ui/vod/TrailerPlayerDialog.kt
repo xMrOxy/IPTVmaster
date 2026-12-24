@@ -193,26 +193,35 @@ fun TrailerPlayerDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            TextButton(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(watchUrl)))
-                                    }
-                                    onDismiss()
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                    contentDescription = null,
-                                    tint = IptvPrimary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.vod_trailer_open_youtube),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = IptvPrimary,
-                                    modifier = Modifier.padding(start = 4.dp),
-                                )
+                            val openYoutubeAction = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(watchUrl)))
+                                }
+                                onDismiss()
+                            }
+                            if (videoWidthDp < 440.dp) {
+                                IconButton(onClick = openYoutubeAction) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = stringResource(R.string.vod_trailer_open_youtube),
+                                        tint = IptvPrimary,
+                                    )
+                                }
+                            } else {
+                                TextButton(onClick = openYoutubeAction) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = null,
+                                        tint = IptvPrimary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.vod_trailer_open_youtube),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = IptvPrimary,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = onDismiss,

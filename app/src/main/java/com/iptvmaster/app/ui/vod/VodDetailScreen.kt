@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -119,6 +121,7 @@ fun VodDetailScreen(
     val isTv = LocalIsTv.current
     val config = LocalConfiguration.current
     val isWide = isTv || config.screenWidthDp >= 600 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isCompactHeightWide = isWide && config.screenHeightDp <= 580
     val scope = rememberCoroutineScope()
     val playFocusRequester = remember { FocusRequester() }
     var showTrailerDialog by remember { mutableStateOf(false) }
@@ -198,18 +201,25 @@ fun VodDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = if (isWide) 28.dp else LocalSpacing.current.md,
-                    vertical = if (isWide) 8.dp else LocalSpacing.current.sm,
-                ),
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 14.dp),
+                .then(if (!isTv) Modifier.safeDrawingPadding() else Modifier)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 1200.dp)
+                    .padding(
+                        horizontal = if (isWide) 28.dp else LocalSpacing.current.md,
+                        vertical = if (isCompactHeightWide) 6.dp else if (isWide) 10.dp else LocalSpacing.current.sm,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (isCompactHeightWide) 10.dp else if (isWide) 14.dp else 14.dp),
+            ) {
             // Plain back button matching the rest of the app.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(if (isCompactHeightWide) 36.dp else 40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -248,13 +258,14 @@ fun VodDetailScreen(
                         posterUrl = merged.posterUrl,
                         title = vod.name,
                         modifier = Modifier
-                            .width(164.dp)
+                            .width(if (isCompactHeightWide) 148.dp else 176.dp)
                             .aspectRatio(2f / 3f),
                     )
                     MovieInfoColumn(
                         title = vod.name,
                         merged = merged,
                         isFavorite = isFavorite,
+                        compactPlot = isCompactHeightWide,
                         playFocusRequester = playFocusRequester,
                         onPlay = onPlayClick,
                         onOpenTrailer = { showTrailerDialog = true },
@@ -326,13 +337,19 @@ fun VodDetailScreen(
                     }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 6.dp,
+                            vertical = if (isCompactHeightWide) 8.dp else 12.dp,
+                        ),
                     ) {
                         items(
                             items = merged.castMembers,
                             key = { "${it.id}_${it.name}" },
                         ) { actor ->
-                            CastMemberCard(actor = actor)
+                            CastMemberCard(
+                                actor = actor,
+                                cardWidthDp = if (isCompactHeightWide) 104 else 122,
+                            )
                         }
                     }
                 }
@@ -351,7 +368,8 @@ fun VodDetailScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(if (isCompactHeightWide) 8.dp else 16.dp))
+            }
         }
     }
 
@@ -406,6 +424,7 @@ private fun MovieInfoColumn(
     title: String,
     merged: MergedVodDetail,
     isFavorite: Boolean,
+    compactPlot: Boolean,
     playFocusRequester: FocusRequester,
     onPlay: () -> Unit,
     onOpenTrailer: () -> Unit,
@@ -414,7 +433,7 @@ private fun MovieInfoColumn(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactPlot) 8.dp else 12.dp),
     ) {
         Text(
             text = title,
@@ -438,7 +457,7 @@ private fun MovieInfoColumn(
             onToggleFavorite = onToggleFavorite,
         )
 
-        PlotAndDirectorBlock(merged = merged)
+        PlotAndDirectorBlock(merged = merged, maxPlotLines = if (compactPlot) 4 else Int.MAX_VALUE)
     }
 }
 
@@ -508,6 +527,7 @@ private fun MetaPill(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionButtonsRow(
     hasTrailer: Boolean,
@@ -517,9 +537,9 @@ private fun ActionButtonsRow(
     onOpenTrailer: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         var playFocused by remember { mutableStateOf(false) }
         Button(
@@ -615,13 +635,24 @@ private fun ActionButtonsRow(
 }
 
 @Composable
-private fun PlotAndDirectorBlock(merged: MergedVodDetail) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun PlotAndDirectorBlock(
+    merged: MergedVodDetail,
+    maxPlotLines: Int = Int.MAX_VALUE,
+) {
+    var expanded by remember(merged.plot) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         merged.plot?.let { plot ->
             Text(
                 text = plot,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                 color = IptvOnBackground.copy(alpha = 0.86f),
+                maxLines = if (expanded) Int.MAX_VALUE else maxPlotLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (maxPlotLines != Int.MAX_VALUE) {
+                    Modifier.clickable { expanded = !expanded }
+                } else {
+                    Modifier
+                },
             )
         }
         merged.director?.let { director ->
@@ -643,7 +674,10 @@ private fun PlotAndDirectorBlock(merged: MergedVodDetail) {
 }
 
 @Composable
-private fun CastMemberCard(actor: CastMember) {
+private fun CastMemberCard(
+    actor: CastMember,
+    cardWidthDp: Int = 114,
+) {
     var focused by remember { mutableStateOf(false) }
     val cardScale by animateFloatAsState(
         targetValue = if (focused) 1.04f else 1f,
@@ -659,7 +693,7 @@ private fun CastMemberCard(actor: CastMember) {
             color = if (focused) IptvFocusBorder else IptvOutline.copy(alpha = 0.45f),
         ),
         modifier = Modifier
-            .width(114.dp)
+            .width(cardWidthDp.dp)
             .graphicsLayer {
                 scaleX = cardScale
                 scaleY = cardScale
