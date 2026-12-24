@@ -23,8 +23,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.isTvDevice
+import com.iptvmaster.app.core.common.rememberIsTablet
 import com.iptvmaster.app.core.player.PipManager
 import com.iptvmaster.app.ui.navigation.IptvAppShell
 import com.iptvmaster.app.ui.theme.IptvTheme
@@ -75,8 +77,12 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            CompositionLocalProvider(LocalIsTv provides isTv) {
-                IptvTheme(isTv = isTv) {
+            val isTablet = rememberIsTablet(isTv = isTv)
+            CompositionLocalProvider(
+                LocalIsTv provides isTv,
+                LocalIsTablet provides isTablet,
+            ) {
+                IptvTheme(isTv = isTv, isTablet = isTablet) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,

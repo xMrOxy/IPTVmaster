@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -69,6 +70,16 @@ fun VodScreen(
     viewModel: VodViewModel = hiltViewModel(),
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
+    val gridMinSize = when {
+        isTv -> 150.dp
+        isTablet -> 165.dp
+        else -> 120.dp
+    }
+    val gridPadding = if (isTablet) 16.dp else 12.dp
+    val gridGap = if (isTablet) 14.dp else 10.dp
+    val favIconSize = if (isTablet) 20.dp else 16.dp
+    val favBadgePadding = if (isTablet) 7.dp else 5.dp
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
     val isContinueSelected by viewModel.isContinueWatchingSelected.collectAsStateWithLifecycle()
@@ -107,10 +118,10 @@ fun VodScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = gridMinSize),
+                    contentPadding = PaddingValues(gridPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(favoriteVods, key = { it.contentId }) { fav ->
@@ -171,10 +182,10 @@ fun VodScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = gridMinSize),
+                    contentPadding = PaddingValues(gridPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(continueWatching, key = { it.contentId }) { item ->
@@ -228,10 +239,10 @@ fun VodScreen(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(minSize = gridMinSize),
+                contentPadding = PaddingValues(gridPadding),
+                horizontalArrangement = Arrangement.spacedBy(gridGap),
+                verticalArrangement = Arrangement.spacedBy(gridGap),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(
@@ -266,13 +277,13 @@ fun VodScreen(
                                             if (isTv) Modifier.focusProperties { canFocus = false }
                                             else Modifier.clickable { viewModel.toggleFavorite(vod) },
                                         )
-                                        .padding(5.dp),
+                                        .padding(favBadgePadding),
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         contentDescription = if (isFavorite) stringResource(R.string.vod_remove_favorite_cd) else stringResource(R.string.vod_add_favorite_cd),
                                         tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(favIconSize),
                                     )
                                 }
                             }

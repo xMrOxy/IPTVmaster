@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
 import com.iptvmaster.app.core.update.AppUpdateState
@@ -113,6 +115,7 @@ fun SettingsScreen(
     onOpenCategory: (SettingsCategory) -> Unit,
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
 
     Column(
         modifier = Modifier
@@ -141,10 +144,16 @@ fun SettingsScreen(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = if (isTv) 280.dp else 240.dp),
+            columns = GridCells.Adaptive(
+                minSize = when {
+                    isTv -> 280.dp
+                    isTablet -> 360.dp
+                    else -> 240.dp
+                },
+            ),
             contentPadding = PaddingValues(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
@@ -303,10 +312,16 @@ fun SettingsCategoryScreen(
             )
         }
 
+        val isTablet = LocalIsTablet.current
         LazyColumn(
             contentPadding = PaddingValues(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .then(
+                    if (isTablet) Modifier.widthIn(max = 920.dp).align(Alignment.CenterHorizontally)
+                    else Modifier,
+                )
+                .fillMaxSize(),
         ) {
             when (category) {
                     SettingsCategory.GENERAL -> {

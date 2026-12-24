@@ -51,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.FavoriteItem
 import com.iptvmaster.app.domain.model.MediaType
@@ -185,6 +186,7 @@ fun FavoritesScreen(
     viewModel: SearchFavoritesViewModel = hiltViewModel(),
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val liveFavoritePrograms by viewModel.currentLiveFavoritePrograms.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -253,7 +255,13 @@ fun FavoritesScreen(
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 125.dp),
+                columns = GridCells.Adaptive(
+                    minSize = when {
+                        isTv -> 150.dp
+                        isTablet -> 165.dp
+                        else -> 125.dp
+                    },
+                ),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

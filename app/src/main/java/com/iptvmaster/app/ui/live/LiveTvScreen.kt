@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.domain.model.Channel
@@ -90,6 +91,14 @@ fun LiveTvScreen(
     viewModel: LiveTvViewModel = hiltViewModel(),
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
+    val gridMinSize = when {
+        isTv -> 150.dp
+        isTablet -> 170.dp
+        else -> 130.dp
+    }
+    val gridPadding = if (isTablet) 16.dp else 12.dp
+    val gridGap = if (isTablet) 14.dp else 10.dp
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
     val isFavoritesSelected by viewModel.isFavoritesSelected.collectAsStateWithLifecycle()
@@ -134,10 +143,10 @@ fun LiveTvScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 130.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = gridMinSize),
+                    contentPadding = PaddingValues(gridPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(favoriteChannels, key = { it.id }) { channel ->
@@ -165,10 +174,10 @@ fun LiveTvScreen(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 130.dp),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(minSize = gridMinSize),
+                contentPadding = PaddingValues(gridPadding),
+                horizontalArrangement = Arrangement.spacedBy(gridGap),
+                verticalArrangement = Arrangement.spacedBy(gridGap),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(

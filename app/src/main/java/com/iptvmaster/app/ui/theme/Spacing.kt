@@ -23,6 +23,17 @@ val MobileSpacing = IptvSpacing(
     cardGap = 12.dp,
 )
 
+val TabletSpacing = IptvSpacing(
+    xs = 6.dp,
+    sm = 10.dp,
+    md = 14.dp,
+    lg = 20.dp,
+    xl = 28.dp,
+    xxl = 36.dp,
+    screenHorizontal = 24.dp,
+    cardGap = 14.dp,
+)
+
 val TvSpacing = IptvSpacing(
     screenHorizontal = 32.dp,
     cardGap = 16.dp,

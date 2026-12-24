@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalAppLocale
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -123,6 +124,7 @@ fun HomeScreen(
     val profile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
     val appLocale = LocalAppLocale.current
     val config = LocalConfiguration.current
     val isWide = isTv || config.screenWidthDp >= 500 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -277,11 +279,13 @@ fun HomeScreen(
             ) {
                 Row(
                     modifier = Modifier
-                        .widthIn(max = 980.dp)
+                        .widthIn(max = if (isTablet) 1180.dp else 980.dp)
                         .fillMaxWidth()
-                        .heightIn(max = 250.dp)
-                        .fillMaxHeight(0.85f),
-                    horizontalArrangement = Arrangement.spacedBy(if (config.screenWidthDp >= 900) 20.dp else 14.dp),
+                        .heightIn(max = if (isTablet) 330.dp else 250.dp)
+                        .fillMaxHeight(if (isTablet) 0.75f else 0.85f),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        if (isTablet) 24.dp else if (config.screenWidthDp >= 900) 20.dp else 14.dp,
+                    ),
                 ) {
                     DashboardHeroCard(
                         title = stringResource(R.string.home_section_live),
@@ -458,6 +462,7 @@ private fun DashboardHeroCard(
     onLongPress2s: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isTablet = LocalIsTablet.current
     var isFocused by remember { mutableStateOf(false) }
     var isHolding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -638,7 +643,7 @@ private fun DashboardHeroCard(
                     imageVector = icon,
                     contentDescription = title,
                     tint = Color.White,
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(if (isTablet) 64.dp else 54.dp),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
