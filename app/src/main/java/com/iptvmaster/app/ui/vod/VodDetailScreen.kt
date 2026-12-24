@@ -201,24 +201,13 @@ fun VodDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = if (isWide) 28.dp else LocalSpacing.current.md,
-                    vertical = if (isWide) 18.dp else LocalSpacing.current.sm,
+                    vertical = if (isWide) 12.dp else LocalSpacing.current.sm,
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 22.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 14.dp),
         ) {
-            // Subtle back button in top-left.
+            // Plain back button matching the rest of the app.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                var backFocused by remember { mutableStateOf(false) }
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(IptvSurfaceVariant.copy(alpha = if (backFocused) 0.95f else 0.65f))
-                        .then(
-                            if (backFocused) Modifier.border(2.dp, IptvFocusBorder, RoundedCornerShape(10.dp))
-                            else Modifier.border(1.dp, IptvOutline.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-                        )
-                        .onFocusChanged { backFocused = it.isFocused },
-                ) {
+                IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.action_back),
@@ -334,7 +323,7 @@ fun VodDetailScreen(
                     }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                     ) {
                         items(
                             items = merged.castMembers,
@@ -359,7 +348,7 @@ fun VodDetailScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 
@@ -558,35 +547,6 @@ private fun ActionButtonsRow(
             )
         }
 
-        var favFocused by remember { mutableStateOf(false) }
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = if (favFocused) IptvSurfaceElevated else IptvSurfaceVariant,
-            border = BorderStroke(
-                width = if (favFocused) 2.5.dp else 1.dp,
-                color = if (favFocused) IptvFocusBorder else IptvOutline.copy(alpha = 0.6f),
-            ),
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .onFocusChanged { favFocused = it.isFocused }
-                .clickable(role = Role.Button, onClick = onToggleFavorite),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = if (isFavorite) {
-                        stringResource(R.string.vod_remove_favorite_cd)
-                    } else {
-                        stringResource(R.string.vod_add_favorite_cd)
-                    },
-                    tint = if (isFavorite) Color(0xFFE83A5F) else IptvOnSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-
-        // Render Trailer last so Favorite never shifts position when TMDB responds.
         if (hasTrailer) {
             var trailerFocused by remember { mutableStateOf(false) }
             Surface(
@@ -618,6 +578,34 @@ private fun ActionButtonsRow(
                         color = IptvOnSurface,
                     )
                 }
+            }
+        }
+
+        var favFocused by remember { mutableStateOf(false) }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (favFocused) IptvSurfaceElevated else IptvSurfaceVariant,
+            border = BorderStroke(
+                width = if (favFocused) 2.5.dp else 1.dp,
+                color = if (favFocused) IptvFocusBorder else IptvOutline.copy(alpha = 0.6f),
+            ),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .onFocusChanged { favFocused = it.isFocused }
+                .clickable(role = Role.Button, onClick = onToggleFavorite),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = if (isFavorite) {
+                        stringResource(R.string.vod_remove_favorite_cd)
+                    } else {
+                        stringResource(R.string.vod_add_favorite_cd)
+                    },
+                    tint = if (isFavorite) Color(0xFFE83A5F) else IptvOnSurface,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -668,7 +656,7 @@ private fun CastMemberCard(actor: CastMember) {
             color = if (focused) IptvFocusBorder else IptvOutline.copy(alpha = 0.45f),
         ),
         modifier = Modifier
-            .width(138.dp)
+            .width(122.dp)
             .graphicsLayer {
                 scaleX = cardScale
                 scaleY = cardScale
