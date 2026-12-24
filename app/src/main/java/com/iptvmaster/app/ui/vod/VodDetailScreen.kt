@@ -367,9 +367,9 @@ fun VodDetailScreen(
                 }
             } else if (!merged.fallbackCastText.isNullOrBlank()) {
                 Column(
-        modifier = Modifier.widthIn(max = 680.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+                    modifier = Modifier.widthIn(max = 680.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.vod_detail_cast),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),

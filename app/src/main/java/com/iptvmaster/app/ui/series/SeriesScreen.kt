@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -360,15 +361,22 @@ fun SeriesDetailScreen(
     val seasonNumbers = episodes.map { it.seasonNumber }.distinct().sorted()
     val filteredEpisodes = episodes.filter { selectedSeason == null || it.seasonNumber == selectedSeason }
     val spacing = LocalSpacing.current
+    val isTablet = LocalIsTablet.current
 
-    LazyColumn(
+    Box(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = spacing.screenHorizontal,
-            vertical = spacing.md,
-        ),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .then(if (isTablet) Modifier.widthIn(max = 1200.dp) else Modifier)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = spacing.screenHorizontal,
+                vertical = spacing.md,
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -400,7 +408,6 @@ fun SeriesDetailScreen(
         }
 
         item {
-            val isTablet = LocalIsTablet.current
             Row(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.md)) {
                 AsyncImage(
                     model = currentSeries.coverUrl,
@@ -499,6 +506,7 @@ fun SeriesDetailScreen(
                     Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.series_detail_play_episode_cd))
                 }
             }
+        }
         }
     }
 }

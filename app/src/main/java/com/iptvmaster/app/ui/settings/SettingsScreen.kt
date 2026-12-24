@@ -144,17 +144,20 @@ fun SettingsScreen(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(
-                minSize = when {
-                    isTv -> 280.dp
-                    isTablet -> 360.dp
-                    else -> 240.dp
-                },
-            ),
+            columns = if (isTablet) {
+                GridCells.Fixed(2)
+            } else {
+                GridCells.Adaptive(minSize = if (isTv) 280.dp else 240.dp)
+            },
             contentPadding = PaddingValues(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 16.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .then(
+                    if (isTablet) Modifier.widthIn(max = 980.dp).align(Alignment.CenterHorizontally)
+                    else Modifier,
+                )
+                .fillMaxSize(),
         ) {
             item {
                 SettingsCategoryCard(
@@ -317,11 +320,12 @@ fun SettingsCategoryScreen(
             contentPadding = PaddingValues(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
+                .weight(1f)
                 .then(
                     if (isTablet) Modifier.widthIn(max = 920.dp).align(Alignment.CenterHorizontally)
                     else Modifier,
                 )
-                .fillMaxSize(),
+                .fillMaxWidth(),
         ) {
             when (category) {
                     SettingsCategory.GENERAL -> {
