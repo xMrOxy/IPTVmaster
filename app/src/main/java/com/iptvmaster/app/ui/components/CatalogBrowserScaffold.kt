@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalAppLocale
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.Category
 import java.text.SimpleDateFormat
@@ -73,10 +75,16 @@ fun CatalogBrowserScaffold(
     content: @Composable () -> Unit,
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
     val appLocale = LocalAppLocale.current
     val config = LocalConfiguration.current
     val isWide = isTv || config.screenWidthDp >= 500 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val sidebarWidth = if (isTv || config.screenWidthDp >= 900) 230.dp else 180.dp
+    val sidebarWidth = when {
+        isTablet && config.screenWidthDp >= 900 -> 260.dp
+        isTablet -> 220.dp
+        isTv || config.screenWidthDp >= 900 -> 230.dp
+        else -> 180.dp
+    }
     val selectedCategoryName = when {
         isFavoritesSelected -> stringResource(R.string.catalog_selected_favorites)
         isContinueWatchingSelected -> stringResource(R.string.catalog_selected_continue)
@@ -286,6 +294,7 @@ private fun CategorySidebarItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick),

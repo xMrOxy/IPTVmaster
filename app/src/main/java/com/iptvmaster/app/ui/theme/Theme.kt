@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 
 private val MobileDarkColorScheme = m3DarkColorScheme(
@@ -59,13 +60,18 @@ private val TvDarkColorScheme = tvDarkColorScheme(
 @Composable
 fun IptvTheme(
     isTv: Boolean = LocalIsTv.current,
+    isTablet: Boolean = LocalIsTablet.current,
     content: @Composable () -> Unit,
 ) {
-    val spacing = if (isTv) TvSpacing else MobileSpacing
+    val spacing = when {
+        isTv -> TvSpacing
+        isTablet -> TabletSpacing
+        else -> MobileSpacing
+    }
     CompositionLocalProvider(LocalSpacing provides spacing) {
         M3MaterialTheme(
             colorScheme = MobileDarkColorScheme,
-            typography = IptvTypography,
+            typography = if (isTablet) IptvTabletTypography else IptvTypography,
         ) {
             TvMaterialTheme(
                 colorScheme = TvDarkColorScheme,

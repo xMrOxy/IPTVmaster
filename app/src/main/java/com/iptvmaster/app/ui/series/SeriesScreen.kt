@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -61,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
 import com.iptvmaster.app.domain.model.PlaybackRequest
@@ -80,6 +82,16 @@ fun SeriesScreen(
     viewModel: SeriesViewModel = hiltViewModel(),
 ) {
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
+    val gridMinSize = when {
+        isTv -> 150.dp
+        isTablet -> 165.dp
+        else -> 120.dp
+    }
+    val gridPadding = if (isTablet) 16.dp else 12.dp
+    val gridGap = if (isTablet) 14.dp else 10.dp
+    val favIconSize = if (isTablet) 20.dp else 16.dp
+    val favBadgePadding = if (isTablet) 7.dp else 5.dp
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryId.collectAsStateWithLifecycle()
     val isContinueSelected by viewModel.isContinueWatchingSelected.collectAsStateWithLifecycle()
@@ -118,10 +130,10 @@ fun SeriesScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = gridMinSize),
+                    contentPadding = PaddingValues(gridPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(favoriteSeries, key = { it.contentId }) { fav ->
@@ -182,10 +194,10 @@ fun SeriesScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = gridMinSize),
+                    contentPadding = PaddingValues(gridPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(continueWatching, key = { it.contentId }) { item ->
@@ -248,10 +260,10 @@ fun SeriesScreen(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(minSize = gridMinSize),
+                contentPadding = PaddingValues(gridPadding),
+                horizontalArrangement = Arrangement.spacedBy(gridGap),
+                verticalArrangement = Arrangement.spacedBy(gridGap),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(
@@ -286,13 +298,13 @@ fun SeriesScreen(
                                             if (isTv) Modifier.focusProperties { canFocus = false }
                                             else Modifier.clickable { viewModel.toggleFavorite(item) },
                                         )
-                                        .padding(5.dp),
+                                        .padding(favBadgePadding),
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         contentDescription = if (isFavorite) stringResource(R.string.vod_remove_favorite_cd) else stringResource(R.string.vod_add_favorite_cd),
                                         tint = if (isFavorite) Color(0xFFE83A5F) else Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(favIconSize),
                                     )
                                 }
                             }
@@ -349,15 +361,22 @@ fun SeriesDetailScreen(
     val seasonNumbers = episodes.map { it.seasonNumber }.distinct().sorted()
     val filteredEpisodes = episodes.filter { selectedSeason == null || it.seasonNumber == selectedSeason }
     val spacing = LocalSpacing.current
+    val isTablet = LocalIsTablet.current
 
-    LazyColumn(
+    Box(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = spacing.screenHorizontal,
-            vertical = spacing.md,
-        ),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .then(if (isTablet) Modifier.widthIn(max = 1200.dp) else Modifier)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = spacing.screenHorizontal,
+                vertical = spacing.md,
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -395,7 +414,7 @@ fun SeriesDetailScreen(
                     contentDescription = currentSeries.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(120.dp)
+                        .width(if (isTablet) 185.dp else 120.dp)
                         .aspectRatio(2f / 3f),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(LocalSpacing.current.xs)) {
@@ -487,6 +506,7 @@ fun SeriesDetailScreen(
                     Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.series_detail_play_episode_cd))
                 }
             }
+        }
         }
     }
 }

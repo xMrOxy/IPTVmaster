@@ -29,6 +29,29 @@ val IptvTypography = M3Typography(
     ),
 )
 
+val IptvTabletTypography = M3Typography(
+    headlineMedium = TextStyle(
+        fontSize = 26.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    titleMedium = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 23.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    bodyMedium = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelMedium = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+)
+
 val IptvTvTypography = TvTypography(
     headlineMedium = TextStyle(
         fontSize = 28.sp,

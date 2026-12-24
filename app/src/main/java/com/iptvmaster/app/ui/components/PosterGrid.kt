@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.ui.theme.IptvPrimary
 import com.iptvmaster.app.ui.theme.IptvSecondary
@@ -41,7 +42,14 @@ import com.iptvmaster.app.ui.theme.LocalSpacing
 fun PosterGrid(
     modifier: Modifier = Modifier,
     isTv: Boolean = LocalIsTv.current,
-    columns: GridCells = GridCells.Adaptive(minSize = if (isTv) 150.dp else 120.dp),
+    isTablet: Boolean = LocalIsTablet.current,
+    columns: GridCells = GridCells.Adaptive(
+        minSize = when {
+            isTv -> 150.dp
+            isTablet -> 165.dp
+            else -> 120.dp
+        },
+    ),
     state: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues? = null,
     horizontalArrangement: Arrangement.Horizontal? = null,

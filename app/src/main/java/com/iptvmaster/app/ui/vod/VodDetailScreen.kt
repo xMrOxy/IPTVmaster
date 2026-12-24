@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.LocalAppLocale
+import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.CastMember
 import com.iptvmaster.app.domain.model.MediaType
@@ -119,6 +120,7 @@ fun VodDetailScreen(
     val isFavorite by viewModel.isDetailFavorite.collectAsStateWithLifecycle()
     val appLocale = LocalAppLocale.current
     val isTv = LocalIsTv.current
+    val isTablet = LocalIsTablet.current
     val config = LocalConfiguration.current
     val isWide = isTv || config.screenWidthDp >= 600 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isCompactHeightWide = isWide && config.screenHeightDp <= 580
@@ -258,7 +260,13 @@ fun VodDetailScreen(
                         posterUrl = merged.posterUrl,
                         title = vod.name,
                         modifier = Modifier
-                            .width(if (isCompactHeightWide) 148.dp else 176.dp)
+                            .width(
+                                when {
+                                    isCompactHeightWide -> 148.dp
+                                    isTablet -> 200.dp
+                                    else -> 176.dp
+                                },
+                            )
                             .aspectRatio(2f / 3f),
                     )
                     MovieInfoColumn(
@@ -348,13 +356,20 @@ fun VodDetailScreen(
                         ) { actor ->
                             CastMemberCard(
                                 actor = actor,
-                                cardWidthDp = if (isCompactHeightWide) 104 else 122,
+                                cardWidthDp = when {
+                                    isCompactHeightWide -> 104
+                                    isTablet -> 136
+                                    else -> 122
+                                },
                             )
                         }
                     }
                 }
             } else if (!merged.fallbackCastText.isNullOrBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.widthIn(max = 680.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.vod_detail_cast),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -640,7 +655,10 @@ private fun PlotAndDirectorBlock(
     maxPlotLines: Int = Int.MAX_VALUE,
 ) {
     var expanded by remember(merged.plot) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier = Modifier.widthIn(max = 680.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         merged.plot?.let { plot ->
             Text(
                 text = plot,
