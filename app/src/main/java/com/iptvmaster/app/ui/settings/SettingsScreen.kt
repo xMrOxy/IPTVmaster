@@ -104,6 +104,7 @@ internal enum class ActiveDialog {
     CONFIRM_CLEAR_CACHE,
     CONFIRM_CLEAR_HISTORY,
     CONFIRM_RESET_PREFS,
+    CREDITS,
 }
 
 @Composable
@@ -560,6 +561,14 @@ fun SettingsCategoryScreen(
                                 ),
                                 value = "v${BuildConfig.VERSION_NAME}",
                                 onClick = {},
+                            )
+                        }
+                        item {
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_credits_title),
+                                subtitle = stringResource(R.string.settings_credits_subtitle),
+                                value = null,
+                                onClick = { activeDialog = ActiveDialog.CREDITS },
                             )
                         }
                     }

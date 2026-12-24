@@ -2,6 +2,7 @@ package com.iptvmaster.app.di
 
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.core.network.NetworkClientFactory
+import com.iptvmaster.app.core.network.TmdbApiService
 import com.iptvmaster.app.core.network.XtreamApiService
 import dagger.Module
 import dagger.Provides
@@ -41,4 +42,15 @@ object NetworkModule {
     @Singleton
     fun provideXtreamApiService(retrofit: Retrofit): XtreamApiService =
         retrofit.create(XtreamApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideTmdbApiService(
+        okHttpClient: OkHttpClient,
+        json: Json,
+    ): TmdbApiService = NetworkClientFactory.createRetrofit(
+        okHttpClient = okHttpClient,
+        json = json,
+        baseUrl = "https://api.themoviedb.org/3/",
+    ).create(TmdbApiService::class.java)
 }

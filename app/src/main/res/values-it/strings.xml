@@ -112,6 +112,11 @@
     <string name="vod_detail_director">Regia: %1$s</string>
     <string name="vod_detail_plot">Trama</string>
     <string name="vod_detail_cast">Cast</string>
+    <string name="vod_detail_trailer">Trailer</string>
+    <string name="vod_detail_cast_count">%1$d interpreti principali</string>
+    <string name="vod_detail_director_label">Regia:</string>
+    <string name="vod_trailer_open_youtube">Apri su YouTube</string>
+    <string name="vod_trailer_dialog_title">%1$s — Trailer</string>
 
     <!-- Serie TV -->
     <string name="series_title">Serie TV</string>
@@ -154,6 +159,9 @@
     <string name="settings_sync_action_running">In corso…</string>
     <string name="settings_auto_sync_title">Aggiorna categorie all\'avvio</string>
     <string name="settings_auto_sync_subtitle">Sincronizza automaticamente Live TV, Film e Serie TV all\'apertura dell\'app (disattivo di default)</string>
+    <string name="settings_credits_title">Crediti</string>
+    <string name="settings_credits_subtitle">Attribuzioni e licenze di terze parti.</string>
+    <string name="settings_credits_tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="settings_profile_title">Cambia profilo</string>
     <string name="settings_profile_none">Nessun profilo</string>
     <string name="settings_profile_subtitle">Profilo attivo: %1$s. Gestisci o aggiungi liste IPTV.</string>

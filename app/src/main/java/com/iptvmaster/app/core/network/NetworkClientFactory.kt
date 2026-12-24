@@ -53,9 +53,10 @@ object NetworkClientFactory {
     fun createRetrofit(
         okHttpClient: OkHttpClient,
         json: Json,
+        baseUrl: String = PLACEHOLDER_BASE_URL,
     ): Retrofit {
         return Retrofit.Builder()
-            .baseUrl(PLACEHOLDER_BASE_URL)
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()

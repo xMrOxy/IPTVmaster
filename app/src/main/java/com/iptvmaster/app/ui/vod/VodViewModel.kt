@@ -5,17 +5,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.iptvmaster.app.core.common.AppResult
+import com.iptvmaster.app.data.repository.TmdbRepository
 import com.iptvmaster.app.domain.model.Category
 import com.iptvmaster.app.domain.model.FavoriteItem
 import com.iptvmaster.app.domain.model.MediaType
+import com.iptvmaster.app.domain.model.TmdbMovieEnrichment
 import com.iptvmaster.app.domain.model.VodItem
 import com.iptvmaster.app.domain.model.WatchHistoryItem
 import com.iptvmaster.app.domain.repository.CatalogRepository
 import com.iptvmaster.app.domain.repository.ProfileRepository
 import com.iptvmaster.app.domain.repository.UserLibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +38,7 @@ class VodViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val catalogRepository: CatalogRepository,
     private val userLibraryRepository: UserLibraryRepository,
+    private val tmdbRepository: TmdbRepository,
 ) : ViewModel() {
 
     private val activeProfile = profileRepository.observeActiveProfile()
@@ -58,6 +63,9 @@ class VodViewModel @Inject constructor(
 
     private val _detailItem = MutableStateFlow<VodItem?>(null)
     val detailItem: StateFlow<VodItem?> = _detailItem.asStateFlow()
+
+    private val _detailTmdb = MutableStateFlow<TmdbMovieEnrichment?>(null)
+    val detailTmdb: StateFlow<TmdbMovieEnrichment?> = _detailTmdb.asStateFlow()
 
     private val _isLoadingDetail = MutableStateFlow(false)
     val isLoadingDetail: StateFlow<Boolean> = _isLoadingDetail.asStateFlow()
@@ -116,15 +124,31 @@ class VodViewModel @Inject constructor(
         _isFavoritesSelected.value = true
     }
 
-    fun loadDetail(vodId: Long) {
-        viewModelScope.launch {
+    private var loadDetailJob: Job? = null
+
+    fun loadDetail(vodId: Long, locale: Locale = Locale.getDefault()) {
+        loadDetailJob?.cancel()
+        loadDetailJob = viewModelScope.launch {
             val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+            if (_detailItem.value?.id != vodId) {
+                _detailTmdb.value = null
+            }
             _isLoadingDetail.value = true
+            var loadedVod: VodItem? = null
             when (val res = catalogRepository.getVodDetail(profileId, vodId)) {
-                is AppResult.Success -> _detailItem.value = res.data
+                is AppResult.Success -> {
+                    loadedVod = res.data
+                    _detailItem.value = res.data
+                }
                 is AppResult.Error -> Unit
             }
             _isLoadingDetail.value = false
+
+            val vod = loadedVod ?: return@launch
+            val enrichment = tmdbRepository.enrichMovie(vod, locale)
+            if (_detailItem.value?.id == vod.id) {
+                _detailTmdb.value = enrichment
+            }
         }
     }
 
