@@ -316,6 +316,7 @@ fun FavoritesScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = Color.White,
                                         textAlign = TextAlign.Center,
+                                        minLines = if (fav.contentType == MediaType.LIVE) 1 else 2,
                                         maxLines = if (fav.contentType == MediaType.LIVE) 1 else 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )

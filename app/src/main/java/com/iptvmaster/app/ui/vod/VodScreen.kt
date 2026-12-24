@@ -153,6 +153,7 @@ fun VodScreen(
                                 Text(
                                     text = fav.title,
                                     style = MaterialTheme.typography.labelMedium,
+                                    minLines = 2,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(LocalSpacing.current.xs),
@@ -209,6 +210,7 @@ fun VodScreen(
                                 Text(
                                     text = item.title,
                                     style = MaterialTheme.typography.labelMedium,
+                                    minLines = 2,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(LocalSpacing.current.xs),
@@ -277,6 +279,7 @@ fun VodScreen(
                             Text(
                                 text = vod.name,
                                 style = MaterialTheme.typography.labelMedium,
+                                minLines = 2,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(LocalSpacing.current.xs),
