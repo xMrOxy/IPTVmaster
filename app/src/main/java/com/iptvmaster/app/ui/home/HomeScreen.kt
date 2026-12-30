@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -230,8 +231,15 @@ fun HomeScreen(
                         }
                     }
                 }
-                IconButton(onClick = viewModel::syncNow) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.home_refresh_catalog), tint = Color.White)
+                IconButton(
+                    onClick = viewModel::syncNow,
+                    enabled = syncState !is SyncState.InProgress,
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.home_refresh_catalog),
+                        tint = Color.White.copy(alpha = if (syncState is SyncState.InProgress) 0.4f else 1f),
+                    )
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings), tint = Color.White)
@@ -463,6 +471,7 @@ private fun DashboardHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val isTablet = LocalIsTablet.current
+    val currentIsSyncing by rememberUpdatedState(isSyncing)
     var isFocused by remember { mutableStateOf(false) }
     var isHolding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -498,7 +507,17 @@ private fun DashboardHeroCard(
         0f
     }
 
+    LaunchedEffect(isSyncing) {
+        if (isSyncing) {
+            holdJob?.cancel()
+            holdJob = null
+            isHolding = false
+            holdProgress.snapTo(0f)
+        }
+    }
+
     fun startHoldTimer() {
+        if (currentIsSyncing) return
         longPressTriggered = false
         isHolding = true
         holdJob?.cancel()
@@ -523,7 +542,7 @@ private fun DashboardHeroCard(
         val consumed = longPressTriggered
         longPressTriggered = false
         isHolding = false
-        if (triggerClick && !consumed) {
+        if (triggerClick && !consumed && !currentIsSyncing) {
             onClick()
         }
     }
