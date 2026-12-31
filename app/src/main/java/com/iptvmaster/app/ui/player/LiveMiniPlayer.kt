@@ -79,6 +79,7 @@ internal fun LiveMiniPlayerOverlay(
     currentEpgByChannel: Map<String, EpgProgram>,
     activeChannelEpg: List<EpgProgram>,
     epgOffsetMinutes: Int,
+    clockNowMs: Long,
     leftPanelWidth: Dp,
     outerPadding: Dp,
     panelGap: Dp,
@@ -109,7 +110,7 @@ internal fun LiveMiniPlayerOverlay(
     }
 
     val offsetMs = epgOffsetMinutes * 60_000L
-    val adjustedNowMs = System.currentTimeMillis() - offsetMs
+    val adjustedNowMs = clockNowMs - offsetMs
     val currentProgram = activeChannelEpg.firstOrNull { it.startTimeMs <= adjustedNowMs && it.endTimeMs > adjustedNowMs }
         ?: activeChannelEpg.firstOrNull { it.endTimeMs > adjustedNowMs }
     val nextProgram = currentProgram?.let { curr ->
@@ -176,7 +177,8 @@ internal fun LiveMiniPlayerOverlay(
                             key = { _, ch -> ch.id },
                         ) { idx, channel ->
                             val isActive = channel.id == activeRequest.contentId
-                            val epg = channel.epgChannelId?.let { currentEpgByChannel[it] }
+                            val epgKey = channel.epgChannelId?.takeIf { it.isNotBlank() } ?: channel.id.toString()
+                            val epg = currentEpgByChannel[epgKey]
                             val attachFocus = idx == activeIndex || (activeIndex < 0 && idx == 0)
                                 MiniChannelRow(
                                     channel = channel,

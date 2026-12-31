@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -23,14 +24,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.isTvDevice
 import com.iptvmaster.app.core.common.rememberIsTablet
+import com.iptvmaster.app.core.common.systemDefaultLocale
+import com.iptvmaster.app.core.common.withAppLocale
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.player.PipManager
 import com.iptvmaster.app.ui.navigation.IptvAppShell
 import com.iptvmaster.app.ui.theme.IptvTheme
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -39,6 +45,32 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var pipManager: PipManager
+
+    @Inject
+    lateinit var userPreferencesDataStore: UserPreferencesDataStore
+
+    private var appliedLocale: Locale? = null
+    private var localizedResources: Resources? = null
+
+    internal fun applyAppLocale(locale: Locale, baseConfiguration: Configuration? = null) {
+        val base = baseContext ?: return
+        val sourceConfig = baseConfiguration ?: base.resources.configuration
+        if (appliedLocale == locale && localizedResources != null && baseConfiguration == null) {
+            return
+        }
+        appliedLocale = locale
+        Locale.setDefault(locale)
+        val config = Configuration(sourceConfig)
+        config.setLocale(locale)
+        localizedResources = base.createConfigurationContext(config).resources
+    }
+
+    override fun getResources(): Resources = localizedResources ?: super.getResources()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        appliedLocale?.let { applyAppLocale(it, newConfig) }
+    }
 
     private val pipActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -96,8 +128,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        if (!inPip) {
+        if (!isInPictureInPictureMode) {
             pipManager.pauseAction?.invoke()
         }
     }
@@ -112,8 +143,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        if (!inPip) {
+        if (!isInPictureInPictureMode) {
             pipManager.pauseAction?.invoke()
         }
     }
@@ -145,7 +175,12 @@ class MainActivity : ComponentActivity() {
         } else {
             android.R.drawable.ic_media_play
         }
-        val title = if (isPlaying) "Stop" else "Resume"
+        val resolvedLocale = AppLanguage.fromCode(userPreferencesDataStore.currentAppLanguageCode())
+            .resolveLocale(systemDefaultLocale())
+        val (localizedContext, _) = withAppLocale(resolvedLocale)
+        val title = localizedContext.getString(
+            if (isPlaying) R.string.action_pause else R.string.action_play,
+        )
         val action = RemoteAction(
             Icon.createWithResource(this, iconRes),
             title,

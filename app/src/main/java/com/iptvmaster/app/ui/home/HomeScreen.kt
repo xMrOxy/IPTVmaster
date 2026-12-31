@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,9 +89,9 @@ import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
-import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.ui.components.EmptyState
+import com.iptvmaster.app.ui.components.HeaderClockText
 import com.iptvmaster.app.ui.theme.LocalSpacing
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -112,12 +113,8 @@ fun HomeScreen(
     onOpenLiveTv: () -> Unit,
     onOpenVod: () -> Unit,
     onOpenSeries: () -> Unit,
-    onOpenEpg: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenVodDetail: (Long) -> Unit = {},
-    onOpenSeriesDetail: (Long) -> Unit = {},
-    onPlay: (PlaybackRequest) -> Unit,
     onSwitchProfile: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -153,9 +150,6 @@ fun HomeScreen(
         appLocale,
     )
     val expirationLabel = formatExpiration(currentProfile.expDateEpochSec, appLocale)
-    val clockLabel = remember(appLocale) {
-        SimpleDateFormat("HH:mm  •  dd MMM yyyy", appLocale).format(Date())
-    }
 
     Column(
         modifier = Modifier
@@ -191,13 +185,7 @@ fun HomeScreen(
                 )
                 if (isWide) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "$clockLabel  •  ${stringResource(R.string.home_long_press_sync_hint)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.68f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    HeaderClockText(suffix = stringResource(R.string.home_long_press_sync_hint))
                 }
             }
 
@@ -230,8 +218,15 @@ fun HomeScreen(
                         }
                     }
                 }
-                IconButton(onClick = viewModel::syncNow) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.home_refresh_catalog), tint = Color.White)
+                IconButton(
+                    onClick = viewModel::syncNow,
+                    enabled = syncState !is SyncState.InProgress,
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.home_refresh_catalog),
+                        tint = Color.White.copy(alpha = if (syncState is SyncState.InProgress) 0.4f else 1f),
+                    )
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings), tint = Color.White)
@@ -463,6 +458,7 @@ private fun DashboardHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val isTablet = LocalIsTablet.current
+    val currentIsSyncing by rememberUpdatedState(isSyncing)
     var isFocused by remember { mutableStateOf(false) }
     var isHolding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -498,7 +494,17 @@ private fun DashboardHeroCard(
         0f
     }
 
+    LaunchedEffect(isSyncing) {
+        if (isSyncing) {
+            holdJob?.cancel()
+            holdJob = null
+            isHolding = false
+            holdProgress.snapTo(0f)
+        }
+    }
+
     fun startHoldTimer() {
+        if (currentIsSyncing) return
         longPressTriggered = false
         isHolding = true
         holdJob?.cancel()
@@ -523,7 +529,7 @@ private fun DashboardHeroCard(
         val consumed = longPressTriggered
         longPressTriggered = false
         isHolding = false
-        if (triggerClick && !consumed) {
+        if (triggerClick && !consumed && !currentIsSyncing) {
             onClick()
         }
     }

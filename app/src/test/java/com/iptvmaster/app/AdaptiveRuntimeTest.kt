@@ -71,5 +71,19 @@ class AdaptiveRuntimeTest {
     fun manifest_disablesCloudBackupForLocalCredentials() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertFalse(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
+        val resId = context.resources.getIdentifier("data_extraction_rules", "xml", context.packageName)
+        assertTrue(resId != 0)
+        val parser = context.resources.getXml(resId)
+        val tags = mutableListOf<String>()
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (event == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                tags.add(parser.name)
+            }
+            event = parser.next()
+        }
+        assertTrue("cloud-backup" in tags)
+        assertTrue("device-transfer" in tags)
+        assertTrue("exclude" in tags)
     }
 }

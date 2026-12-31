@@ -141,6 +141,7 @@ fun PlayerScreen(
     val currentEpgByChannel by viewModel.currentEpgByChannel.collectAsStateWithLifecycle()
     val activeChannelEpg by viewModel.activeChannelEpg.collectAsStateWithLifecycle()
     val epgOffsetMinutes by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
+    val epgClockMs by viewModel.epgClockMs.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val activeRequest = currentPlaybackRequest ?: request
@@ -157,6 +158,9 @@ fun PlayerScreen(
     var showOnlineSubtitleDialog by remember { mutableStateOf(false) }
     var showAspectRatioDialog by remember { mutableStateOf(false) }
     var showNerdStatsDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(showNerdStatsDialog) {
+        viewModel.setNerdStatsVisible(showNerdStatsDialog)
+    }
     var aspectRatioOverride by remember { mutableStateOf<String?>(null) }
     val activeAspectRatio = aspectRatioOverride ?: defaultAspectRatio
     var interactionTick by remember { mutableIntStateOf(0) }
@@ -277,7 +281,7 @@ fun PlayerScreen(
     BackHandler(onBack = handleSystemBack)
 
     val offsetMs = epgOffsetMinutes * 60_000L
-    val adjustedNowMs = System.currentTimeMillis() - offsetMs
+    val adjustedNowMs = epgClockMs - offsetMs
     val currentLiveProgram = if (isLive) {
         activeChannelEpg.firstOrNull { it.startTimeMs <= adjustedNowMs && it.endTimeMs > adjustedNowMs }
             ?: activeChannelEpg.firstOrNull { it.endTimeMs > adjustedNowMs }
@@ -392,15 +396,14 @@ fun PlayerScreen(
         val playerViewModifier = if (isMiniPlayerMode) {
             Modifier.fillMaxSize()
         } else {
+            val containerRatio = if (maxHeight.value > 0f) maxWidth / maxHeight else 16f / 9f
             when (activeAspectRatio) {
                 "4_3" -> Modifier
                     .align(Alignment.Center)
-                    .fillMaxHeight()
-                    .aspectRatio(4f / 3f, matchHeightConstraintsFirst = true)
+                    .aspectRatio(4f / 3f, matchHeightConstraintsFirst = containerRatio > (4f / 3f))
                 "16_9" -> Modifier
                     .align(Alignment.Center)
-                    .fillMaxSize()
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = containerRatio > (16f / 9f))
                 else -> Modifier.fillMaxSize()
             }
         }
@@ -446,6 +449,7 @@ fun PlayerScreen(
                 currentEpgByChannel = currentEpgByChannel,
                 activeChannelEpg = activeChannelEpg,
                 epgOffsetMinutes = epgOffsetMinutes,
+                clockNowMs = epgClockMs,
                 leftPanelWidth = leftPanelWidth,
                 outerPadding = outerPad,
                 panelGap = panelGap,
@@ -685,70 +689,14 @@ fun PlayerScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.player_return_live))
                     }
-                } else if (!isLive && playerState.durationMs > 0L) {
-                    var sliderFocused by remember { mutableStateOf(false) }
-                    Column(
+                } else if (!isLive) {
+                    PlayerSeekBar(
+                        viewModel = viewModel,
+                        onInteraction = { interactionTick++ },
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .then(
-                                    if (sliderFocused) {
-                                        Modifier
-                                            .background(IptvFocusGlow.copy(alpha = 0.18f))
-                                            .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .padding(horizontal = 8.dp)
-                                .onFocusChanged { sliderFocused = it.hasFocus }
-                                .onPreviewKeyEvent { keyEvent ->
-                                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                                        when (keyEvent.nativeKeyEvent.keyCode) {
-                                            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                                                viewModel.seekBackward()
-                                                interactionTick++
-                                                true
-                                            }
-                                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                                viewModel.seekForward()
-                                                interactionTick++
-                                                true
-                                            }
-                                            else -> false
-                                        }
-                                    } else {
-                                        false
-                                    }
-                                },
-                        ) {
-                            Slider(
-                                value = playerState.currentPositionMs.toFloat(),
-                                onValueChange = { viewModel.seekTo(it.toLong()) },
-                                valueRange = 0f..playerState.durationMs.toFloat().coerceAtLeast(1f),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = TimestampUtils.formatDuration(playerState.currentPositionMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
-                            )
-                            Text(
-                                text = TimestampUtils.formatDuration(playerState.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -901,13 +849,97 @@ fun PlayerScreen(
     }
 
     if (showNerdStatsDialog) {
+        val nerdStats by viewModel.nerdStats.collectAsStateWithLifecycle()
         NerdStatsDialog(
-            stats = playerState.nerdStats,
+            stats = nerdStats,
             onDismiss = {
                 showNerdStatsDialog = false
                 showPlayerMenuDialog = true
             },
         )
+    }
+}
+
+@Composable
+private fun PlayerSeekBar(
+    viewModel: PlayerViewModel,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val progress by viewModel.playbackProgress.collectAsStateWithLifecycle()
+    if (progress.durationMs <= 0L) return
+
+    var sliderFocused by remember { mutableStateOf(false) }
+    var scrubPositionMs by remember { mutableStateOf<Float?>(null) }
+    val displayPosFloat = (scrubPositionMs ?: progress.currentPositionMs.toFloat())
+        .coerceIn(0f, progress.durationMs.toFloat().coerceAtLeast(1f))
+
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .then(
+                    if (sliderFocused) {
+                        Modifier
+                            .background(IptvFocusGlow.copy(alpha = 0.18f))
+                            .border(2.dp, IptvFocusBorder, RoundedCornerShape(8.dp))
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 8.dp)
+                .onFocusChanged { sliderFocused = it.hasFocus }
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                        when (keyEvent.nativeKeyEvent.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                viewModel.seekBackward()
+                                onInteraction()
+                                true
+                            }
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                viewModel.seekForward()
+                                onInteraction()
+                                true
+                            }
+                            else -> false
+                        }
+                    } else {
+                        false
+                    }
+                },
+        ) {
+            Slider(
+                value = displayPosFloat,
+                onValueChange = {
+                    scrubPositionMs = it
+                    onInteraction()
+                },
+                onValueChangeFinished = {
+                    scrubPositionMs?.let { target ->
+                        viewModel.seekTo(target.toLong())
+                    }
+                    scrubPositionMs = null
+                },
+                valueRange = 0f..progress.durationMs.toFloat().coerceAtLeast(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = TimestampUtils.formatDuration(displayPosFloat.toLong()),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White,
+            )
+            Text(
+                text = TimestampUtils.formatDuration(progress.durationMs),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White,
+            )
+        }
     }
 }
 

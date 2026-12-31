@@ -78,8 +78,8 @@ interface EpgDao {
     @Query("DELETE FROM epg_programs WHERE profileId = :profileId AND epgChannelId = :epgChannelId")
     suspend fun deleteByProfileAndChannel(profileId: Long, epgChannelId: String)
 
-    @Query("DELETE FROM epg_programs WHERE profileId = :profileId AND endTimeMs < :cutoffMs")
-    suspend fun deleteExpired(profileId: Long, cutoffMs: Long)
+    @Query("SELECT MAX(endTimeMs) FROM epg_programs WHERE profileId = :profileId")
+    suspend fun getMaxEndTimeMs(profileId: Long): Long?
 
     @Transaction
     suspend fun replaceForChannel(
@@ -88,14 +88,6 @@ interface EpgDao {
         programs: List<EpgProgramEntity>,
     ) {
         deleteByProfileAndChannel(profileId, epgChannelId)
-        if (programs.isNotEmpty()) {
-            programs.chunked(500).forEach { insertAll(it) }
-        }
-    }
-
-    @Transaction
-    suspend fun replaceAll(profileId: Long, programs: List<EpgProgramEntity>) {
-        deleteByProfile(profileId)
         if (programs.isNotEmpty()) {
             programs.chunked(500).forEach { insertAll(it) }
         }

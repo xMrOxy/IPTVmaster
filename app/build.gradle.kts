@@ -17,8 +17,8 @@ android {
         applicationId = "com.iptvmaster.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.7.2"
+        versionCode = 20
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -113,8 +113,10 @@ android {
 }
 
 if (project.hasProperty("e2eTests")) {
-    android.sourceSets.getByName("test").java.srcDir("../e2e-suite/android-e2e")
+    // Keep property documented for compatibility; all JVM tests live under app/src/test.
 }
+
+android.sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -124,7 +126,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
@@ -167,20 +168,16 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    // Debug & Compose Test Manifest
+    // Debug
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // Unit & Robolectric JVM Tests (including E2E Tier 1-4)
+    // Unit & Robolectric JVM Tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.room.testing)
-    testImplementation(libs.androidx.paging.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core.ktx)
-    testImplementation(platform(libs.androidx.compose.bom))
-    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

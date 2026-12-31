@@ -24,6 +24,16 @@ class UserPreferencesDataStore @Inject constructor(
     var latestPlayerPrefs: PlayerPrefsSnapshot? = null
         private set
 
+    @Volatile
+    private var cachedHttpTimeoutSeconds: Int = DEFAULT_HTTP_TIMEOUT_SECONDS
+
+    @Volatile
+    private var cachedAppLanguageCode: String = DEFAULT_APP_LANGUAGE
+
+    fun currentHttpTimeoutSeconds(): Int = cachedHttpTimeoutSeconds
+
+    fun currentAppLanguageCode(): String = cachedAppLanguageCode
+
     private val safeData: Flow<Preferences> = dataStore.data
         .catch { exception ->
             if (exception is IOException) {
@@ -32,7 +42,12 @@ class UserPreferencesDataStore @Inject constructor(
                 throw exception
             }
         }
-        .onEach { prefs -> latestPlayerPrefs = prefs.toPlayerPrefsSnapshot() }
+        .onEach { prefs ->
+            val snapshot = prefs.toPlayerPrefsSnapshot()
+            latestPlayerPrefs = snapshot
+            cachedHttpTimeoutSeconds = snapshot.timeoutSeconds.toInt()
+            cachedAppLanguageCode = prefs[KEY_APP_LANGUAGE]?.takeIf { it.isNotBlank() } ?: DEFAULT_APP_LANGUAGE
+        }
 
     val activeProfileId: Flow<Long?> = safeData.map { prefs ->
         prefs[KEY_ACTIVE_PROFILE_ID]?.takeIf { it > 0L }
@@ -56,6 +71,12 @@ class UserPreferencesDataStore @Inject constructor(
 
     val epgTimeOffsetMinutes: Flow<Int> = safeData.map { prefs ->
         prefs[KEY_EPG_TIME_OFFSET_MINUTES] ?: 0
+    }
+
+    val epgRefreshIntervalHours: Flow<Int> = safeData.map { prefs ->
+        prefs[KEY_EPG_REFRESH_INTERVAL_HOURS]
+            ?.takeIf { it in VALID_EPG_REFRESH_INTERVALS }
+            ?: DEFAULT_EPG_REFRESH_INTERVAL_HOURS
     }
 
     val playerUserAgent: Flow<String> = safeData.map { prefs ->
@@ -118,6 +139,8 @@ class UserPreferencesDataStore @Inject constructor(
             preferredSubtitleLanguage = this[KEY_PREFERRED_SUBTITLE_LANGUAGE]?.takeIf { it.isNotBlank() },
             subtitlesEnabled = this[KEY_SUBTITLES_ENABLED] ?: false,
             defaultAudioBoostDb = (this[KEY_DEFAULT_AUDIO_BOOST_DB] ?: 0).coerceIn(0, 16),
+            preferredLiveFormat = this[KEY_PREFERRED_LIVE_FORMAT]?.takeIf { it == "ts" || it == "m3u8" }
+                ?: DEFAULT_LIVE_FORMAT,
         )
 
     suspend fun setActiveProfileId(profileId: Long?) {
@@ -137,6 +160,7 @@ class UserPreferencesDataStore @Inject constructor(
         dataStore.edit { prefs ->
             prefs[KEY_PREFERRED_LIVE_FORMAT] = normalized
         }
+        latestPlayerPrefs = latestPlayerPrefs?.copy(preferredLiveFormat = normalized)
     }
 
     suspend fun setPreferredAudioLanguage(languageCode: String?) {
@@ -171,6 +195,17 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setEpgRefreshIntervalHours(hours: Int) {
+        val valid = if (hours in VALID_EPG_REFRESH_INTERVALS) {
+            hours
+        } else {
+            DEFAULT_EPG_REFRESH_INTERVAL_HOURS
+        }
+        dataStore.edit { prefs ->
+            prefs[KEY_EPG_REFRESH_INTERVAL_HOURS] = valid
+        }
+    }
+
     suspend fun setPlayerUserAgent(userAgent: String?) {
         dataStore.edit { prefs ->
             if (userAgent.isNullOrBlank()) {
@@ -186,6 +221,7 @@ class UserPreferencesDataStore @Inject constructor(
         dataStore.edit { prefs ->
             prefs[KEY_APP_LANGUAGE] = normalized
         }
+        cachedAppLanguageCode = normalized
     }
 
     suspend fun setPlayerBufferPreset(preset: String) {
@@ -221,6 +257,8 @@ class UserPreferencesDataStore @Inject constructor(
     suspend fun setHttpTimeoutSeconds(seconds: Int) {
         val valid = if (seconds in listOf(10, 20, 30)) seconds else DEFAULT_HTTP_TIMEOUT_SECONDS
         dataStore.edit { prefs -> prefs[KEY_HTTP_TIMEOUT_SECONDS] = valid }
+        cachedHttpTimeoutSeconds = valid
+        latestPlayerPrefs = latestPlayerPrefs?.copy(timeoutSeconds = valid.toLong())
     }
 
     suspend fun setAutoUpdateCheckEnabled(enabled: Boolean) {
@@ -253,10 +291,16 @@ class UserPreferencesDataStore @Inject constructor(
                 prefs[KEY_ACTIVE_PROFILE_ID] = activeId
             }
         }
+        cachedHttpTimeoutSeconds = DEFAULT_HTTP_TIMEOUT_SECONDS
+        cachedAppLanguageCode = DEFAULT_APP_LANGUAGE
+        latestPlayerPrefs = null
     }
 
     suspend fun clearAll() {
         dataStore.edit { it.clear() }
+        cachedHttpTimeoutSeconds = DEFAULT_HTTP_TIMEOUT_SECONDS
+        cachedAppLanguageCode = DEFAULT_APP_LANGUAGE
+        latestPlayerPrefs = null
     }
 
     companion object {
@@ -269,6 +313,18 @@ class UserPreferencesDataStore @Inject constructor(
         const val DEFAULT_ASPECT_RATIO = "fit"
         const val DEFAULT_SEEK_STEP_SECONDS = 10
         const val DEFAULT_HTTP_TIMEOUT_SECONDS = 30
+        const val DEFAULT_EPG_REFRESH_INTERVAL_HOURS = 12
+        const val EPG_REFRESH_ALWAYS = 0
+        const val EPG_REFRESH_NEVER = -1
+        val VALID_EPG_REFRESH_INTERVALS = listOf(
+            EPG_REFRESH_ALWAYS,
+            1,
+            3,
+            6,
+            12,
+            24,
+            EPG_REFRESH_NEVER,
+        )
 
         private val KEY_ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         private val KEY_PREFERRED_LIVE_FORMAT = stringPreferencesKey("preferred_live_format")
@@ -276,6 +332,7 @@ class UserPreferencesDataStore @Inject constructor(
         private val KEY_PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
         private val KEY_SUBTITLES_ENABLED = booleanPreferencesKey("subtitles_enabled")
         private val KEY_EPG_TIME_OFFSET_MINUTES = intPreferencesKey("epg_time_offset_minutes")
+        private val KEY_EPG_REFRESH_INTERVAL_HOURS = intPreferencesKey("epg_refresh_interval_hours")
         private val KEY_PLAYER_USER_AGENT = stringPreferencesKey("player_user_agent")
         private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
         private val KEY_PLAYER_BUFFER_PRESET = stringPreferencesKey("player_buffer_preset")
@@ -300,4 +357,5 @@ data class PlayerPrefsSnapshot(
     val preferredSubtitleLanguage: String?,
     val subtitlesEnabled: Boolean,
     val defaultAudioBoostDb: Int,
+    val preferredLiveFormat: String = UserPreferencesDataStore.DEFAULT_LIVE_FORMAT,
 )

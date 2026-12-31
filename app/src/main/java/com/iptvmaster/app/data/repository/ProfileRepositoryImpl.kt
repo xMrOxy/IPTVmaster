@@ -1,5 +1,6 @@
 package com.iptvmaster.app.data.repository
 
+import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.common.runCatchingAppResult
@@ -77,7 +78,15 @@ class ProfileRepositoryImpl @Inject constructor(
                 )
             } catch (e: retrofit2.HttpException) {
                 if (e.code() == 429) {
-                    error("Troppe richieste al server (HTTP 429). Attendi circa 1 minuto e riprova.")
+                    val isItalian = AppLanguage.fromCode(preferences.currentAppLanguageCode())
+                        .resolveLocale(java.util.Locale.getDefault()).language == "it"
+                    error(
+                        if (isItalian) {
+                            "Troppe richieste al server (HTTP 429). Attendi circa 1 minuto e riprova."
+                        } else {
+                            "Too many requests to the server (HTTP 429). Please wait about 1 minute and try again."
+                        },
+                    )
                 }
                 throw e
             }

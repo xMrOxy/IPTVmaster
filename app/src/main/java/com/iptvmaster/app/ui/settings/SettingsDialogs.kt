@@ -5,41 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,29 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.AppLanguage
-import com.iptvmaster.app.core.common.LocalIsTv
-import com.iptvmaster.app.core.common.systemDefaultLocale
-import com.iptvmaster.app.domain.model.SyncState
-import com.iptvmaster.app.ui.components.FocusableCard
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
 import com.iptvmaster.app.ui.theme.IptvFocusGlow
-import com.iptvmaster.app.ui.theme.IptvSurfaceElevated
-import com.iptvmaster.app.ui.theme.IptvSurfaceVariant
-import com.iptvmaster.app.ui.theme.LocalSpacing
 import kotlinx.coroutines.delay
 
 @Composable
@@ -97,6 +61,7 @@ internal fun SettingsDialogsHost(
     audioBoost: Int,
     seekStep: Int,
     epgOffset: Int,
+    epgRefreshIntervalHours: Int,
 ) {
     when (activeDialog) {
         null -> Unit
@@ -270,6 +235,20 @@ internal fun SettingsDialogsHost(
                 selected = epgOffset,
                 onSelect = {
                     viewModel.setEpgTimeOffsetMinutes(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+            )
+        }
+        ActiveDialog.EPG_REFRESH_INTERVAL -> {
+            SingleChoiceDialog(
+                title = stringResource(R.string.settings_epg_refresh_title),
+                options = com.iptvmaster.app.core.datastore.UserPreferencesDataStore.VALID_EPG_REFRESH_INTERVALS.map { hours ->
+                    hours to epgRefreshIntervalLabel(hours)
+                },
+                selected = epgRefreshIntervalHours,
+                onSelect = {
+                    viewModel.setEpgRefreshIntervalHours(it)
                     onDismiss()
                 },
                 onDismiss = onDismiss,

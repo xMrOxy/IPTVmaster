@@ -18,10 +18,14 @@ interface WatchHistoryDao {
 
     @Query(
         "SELECT * FROM watch_history " +
-            "WHERE profileId = :profileId AND seriesId = :seriesId " +
-            "ORDER BY updatedAtMs DESC",
+            "WHERE profileId = :profileId AND contentType = :contentType " +
+            "ORDER BY updatedAtMs DESC LIMIT :limit",
     )
-    fun observeBySeries(profileId: Long, seriesId: Long): Flow<List<WatchHistoryEntity>>
+    fun observeContinueWatchingByType(
+        profileId: Long,
+        contentType: String,
+        limit: Int = 20,
+    ): Flow<List<WatchHistoryEntity>>
 
     @Query(
         "SELECT positionMs FROM watch_history " +

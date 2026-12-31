@@ -19,7 +19,10 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.common.systemDefaultLocale
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
+import com.iptvmaster.app.core.network.XtreamUrlBuilder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -64,11 +67,14 @@ data class PlayerNerdStats(
     val bufferPreset: String = "--",
 )
 
+data class PlaybackProgress(
+    val currentPositionMs: Long = 0L,
+    val durationMs: Long = 0L,
+)
+
 data class PlayerState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = true,
-    val currentPositionMs: Long = 0L,
-    val durationMs: Long = 0L,
     val errorMessage: String? = null,
     val videoTracks: List<MediaTrackOption> = emptyList(),
     val isVideoQualityAuto: Boolean = true,
@@ -78,7 +84,6 @@ data class PlayerState(
     val activeExternalSubtitle: ExternalSubtitleTrack? = null,
     val subtitleDiagnostics: List<String> = emptyList(),
     val audioBoostDb: Int = 0,
-    val nerdStats: PlayerNerdStats = PlayerNerdStats(),
 )
 
 @OptIn(UnstableApi::class)
@@ -95,6 +100,10 @@ class IptvPlayerController @Inject constructor(
     private var activeExternalSubtitle: ExternalSubtitleTrack? = null
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+    private val _progress = MutableStateFlow(PlaybackProgress())
+    val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
+    private val _nerdStats = MutableStateFlow(PlayerNerdStats())
+    val nerdStats: StateFlow<PlayerNerdStats> = _nerdStats.asStateFlow()
 
     fun getOrCreatePlayer(): ExoPlayer {
         exoPlayer?.let { return it }
@@ -105,6 +114,7 @@ class IptvPlayerController @Inject constructor(
 
         val playerClient = okHttpClient.newBuilder()
             .connectTimeout(timeoutSec, TimeUnit.SECONDS)
+            .readTimeout(timeoutSec, TimeUnit.SECONDS)
             .build()
         val httpDataSourceFactory = OkHttpDataSource.Factory(playerClient)
             .setUserAgent(userAgent)
@@ -168,12 +178,21 @@ class IptvPlayerController @Inject constructor(
     fun play(
         streamUrl: String,
         resumePositionMs: Long = 0L,
+        isLive: Boolean = false,
     ) {
-        currentStreamUrl = streamUrl
+        val effectiveUrl = if (isLive) {
+            val preferredFormat = userPreferencesDataStore.latestPlayerPrefs?.preferredLiveFormat
+                ?: runBlocking { userPreferencesDataStore.playerPrefsSnapshot.first().preferredLiveFormat }
+            XtreamUrlBuilder.applyLiveFormat(streamUrl, preferredFormat)
+        } else {
+            streamUrl
+        }
+        currentStreamUrl = effectiveUrl
         activeExternalSubtitle = null
         val player = getOrCreatePlayer()
-        val mediaItem = buildMediaItem(streamUrl, externalSubtitle = null)
+        val mediaItem = buildMediaItem(effectiveUrl, externalSubtitle = null)
 
+        _progress.value = PlaybackProgress()
         _state.update {
             it.copy(
                 isBuffering = true,
@@ -259,7 +278,7 @@ class IptvPlayerController @Inject constructor(
 
     fun restartLive(streamUrl: String) {
         exoPlayer?.stop()
-        play(streamUrl = streamUrl, resumePositionMs = 0L)
+        play(streamUrl = streamUrl, resumePositionMs = 0L, isLive = true)
     }
 
     fun seekBy(deltaMs: Long) {
@@ -276,8 +295,14 @@ class IptvPlayerController @Inject constructor(
         refreshProgress()
     }
 
-    fun refreshProgress() {
+    fun refreshProgress(includeNerdStats: Boolean = false) {
         val player = exoPlayer ?: return
+        _progress.value = PlaybackProgress(
+            currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+            durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0L } ?: 0L,
+        )
+        if (!includeNerdStats) return
+
         val vFmt = player.videoFormat
         val aFmt = player.audioFormat
         val resolution = if (vFmt != null && vFmt.width > 0 && vFmt.height > 0) {
@@ -318,33 +343,26 @@ class IptvPlayerController @Inject constructor(
         val host = currentStreamUrl?.let { runCatching { Uri.parse(it).host }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
             ?: "--"
-        val currentState = _state.value
         val subtitlesSummary = buildSubtitlesSummary(
-            diagnostics = currentState.subtitleDiagnostics,
+            diagnostics = _state.value.subtitleDiagnostics,
             external = activeExternalSubtitle,
         )
 
-        _state.update {
-            it.copy(
-                currentPositionMs = player.currentPosition.coerceAtLeast(0L),
-                durationMs = player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0L } ?: 0L,
-                nerdStats = PlayerNerdStats(
-                    resolution = resolution,
-                    fps = fps,
-                    videoCodec = videoCodec,
-                    videoBitrate = videoBitrate,
-                    audioCodec = audioCodec,
-                    audioFormat = audioFormat,
-                    subtitlesSummary = subtitlesSummary,
-                    bufferedAheadSec = bufferedAheadSec,
-                    bufferedPercent = player.bufferedPercentage,
-                    droppedFrames = dropped,
-                    streamHost = host,
-                    userAgent = activeUserAgent,
-                    bufferPreset = activeBufferPreset,
-                ),
-            )
-        }
+        _nerdStats.value = PlayerNerdStats(
+            resolution = resolution,
+            fps = fps,
+            videoCodec = videoCodec,
+            videoBitrate = videoBitrate,
+            audioCodec = audioCodec,
+            audioFormat = audioFormat,
+            subtitlesSummary = subtitlesSummary,
+            bufferedAheadSec = bufferedAheadSec,
+            bufferedPercent = player.bufferedPercentage,
+            droppedFrames = dropped,
+            streamHost = host,
+            userAgent = activeUserAgent,
+            bufferPreset = activeBufferPreset,
+        )
     }
 
     fun selectVideoTrack(option: MediaTrackOption?) {
@@ -381,6 +399,8 @@ class IptvPlayerController @Inject constructor(
             builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
         }
+        activeExternalSubtitle = null
+        _state.update { it.copy(activeExternalSubtitle = null) }
         player.trackSelectionParameters = builder.build()
     }
 
@@ -405,6 +425,9 @@ class IptvPlayerController @Inject constructor(
     }
 
     fun release() {
+        activeExternalSubtitle = null
+        _progress.value = PlaybackProgress()
+        _nerdStats.value = PlayerNerdStats()
         runCatching { loudnessEnhancer?.release() }
         loudnessEnhancer = null
         exoPlayer?.removeListener(playerListener)
@@ -424,10 +447,11 @@ class IptvPlayerController @Inject constructor(
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             _state.update {
-                it.copy(
-                    isBuffering = playbackState == Player.STATE_BUFFERING,
-                    durationMs = exoPlayer?.duration?.takeIf { d -> d != C.TIME_UNSET && d > 0L } ?: it.durationMs,
-                )
+                it.copy(isBuffering = playbackState == Player.STATE_BUFFERING)
+            }
+            val duration = exoPlayer?.duration?.takeIf { d -> d != C.TIME_UNSET && d > 0L }
+            if (duration != null) {
+                _progress.update { it.copy(durationMs = duration) }
             }
         }
 
@@ -447,10 +471,10 @@ class IptvPlayerController @Inject constructor(
                     subtitleTracks = subtitles,
                     subtitlesDisabled = subsDisabled,
                     subtitleDiagnostics = diagnostics,
-                    nerdStats = it.nerdStats.copy(
-                        subtitlesSummary = buildSubtitlesSummary(diagnostics, activeExternalSubtitle),
-                    ),
                 )
+            }
+            _nerdStats.update {
+                it.copy(subtitlesSummary = buildSubtitlesSummary(diagnostics, activeExternalSubtitle))
             }
         }
 
@@ -506,13 +530,19 @@ class IptvPlayerController @Inject constructor(
 
     private fun extractTracks(tracks: Tracks, trackType: Int): List<MediaTrackOption> {
         val result = mutableListOf<MediaTrackOption>()
+        val displayLocale = AppLanguage.fromCode(userPreferencesDataStore.currentAppLanguageCode())
+            .resolveLocale(context.systemDefaultLocale())
         tracks.groups.forEachIndexed { groupIdx, group ->
             if (group.type == trackType) {
                 for (trackIdx in 0 until group.length) {
                     if (!group.isTrackSupported(trackIdx)) continue
                     val format = group.getTrackFormat(trackIdx)
                     val lang = format.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
-                    val displayLang = lang?.let { Locale.forLanguageTag(it).displayLanguage.ifBlank { it } }
+                    val displayLang = lang?.let {
+                        Locale.forLanguageTag(it).getDisplayLanguage(displayLocale)
+                            .replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(displayLocale) else ch.toString() }
+                            .ifBlank { it }
+                    }
                     val label = format.label?.takeIf { it.isNotBlank() }
                         ?: displayLang
                         ?: "Track ${result.size + 1}"

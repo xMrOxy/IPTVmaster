@@ -21,7 +21,11 @@ interface CatalogRepository {
     fun observeCategories(profileId: Long, type: MediaType): Flow<List<Category>>
 
     fun observeChannelsPaged(profileId: Long, categoryId: String?): Flow<PagingData<Channel>>
-    fun observeChannelsByCategory(profileId: Long, categoryId: String?): Flow<List<Channel>>
+    fun observeChannelsByCategory(
+        profileId: Long,
+        categoryId: String?,
+        limitWhenAll: Int = 500,
+    ): Flow<List<Channel>>
     fun observeTopChannels(profileId: Long, limit: Int = 20): Flow<List<Channel>>
     fun observeFavoriteChannels(profileId: Long): Flow<List<Channel>>
     suspend fun getChannelById(profileId: Long, channelId: Long): Channel?
@@ -39,7 +43,5 @@ interface CatalogRepository {
         seriesId: Long,
         forceRefresh: Boolean = false,
     ): AppResult<Pair<SeriesItem, List<Episode>>>
-    fun observeEpisodes(profileId: Long, seriesId: Long): Flow<List<Episode>>
-    suspend fun getEpisodeById(profileId: Long, episodeId: Long): Episode?
     fun searchSeries(profileId: Long, query: String, limit: Int = 50): Flow<List<SeriesItem>>
 }

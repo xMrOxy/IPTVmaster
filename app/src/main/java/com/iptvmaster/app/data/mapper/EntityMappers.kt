@@ -49,6 +49,7 @@ fun ProfileEntity.toDomain(): Profile = Profile(
     lastLiveSyncAtMs = lastLiveSyncAtMs,
     lastVodSyncAtMs = lastVodSyncAtMs,
     lastSeriesSyncAtMs = lastSeriesSyncAtMs,
+    lastEpgSyncAtMs = lastEpgSyncAtMs,
     createdAtMs = createdAtMs,
 )
 
@@ -68,6 +69,7 @@ fun Profile.toEntity(): ProfileEntity = ProfileEntity(
     lastLiveSyncAtMs = lastLiveSyncAtMs,
     lastVodSyncAtMs = lastVodSyncAtMs,
     lastSeriesSyncAtMs = lastSeriesSyncAtMs,
+    lastEpgSyncAtMs = lastEpgSyncAtMs,
     createdAtMs = createdAtMs,
 )
 

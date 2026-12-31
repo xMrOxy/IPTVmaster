@@ -5,16 +5,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.SingletonImageLoader
 import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.database.dao.ChannelDao
 import com.iptvmaster.app.core.database.dao.SeriesDao
 import com.iptvmaster.app.core.database.dao.VodDao
 import com.iptvmaster.app.core.database.dao.WatchHistoryDao
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
+import com.iptvmaster.app.core.player.OnlineSubtitleService
 import com.iptvmaster.app.core.update.AppUpdateManager
 import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.Profile
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.domain.repository.CatalogRepository
+import com.iptvmaster.app.domain.repository.EpgRepository
 import com.iptvmaster.app.domain.repository.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,6 +47,8 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val profileRepository: ProfileRepository,
     private val catalogRepository: CatalogRepository,
+    private val epgRepository: EpgRepository,
+    private val onlineSubtitleService: OnlineSubtitleService,
     private val userPreferencesDataStore: UserPreferencesDataStore,
     private val appUpdateManager: AppUpdateManager,
     private val channelDao: ChannelDao,
@@ -101,6 +106,13 @@ class SettingsViewModel @Inject constructor(
     val epgTimeOffsetMinutes: StateFlow<Int> = userPreferencesDataStore.epgTimeOffsetMinutes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    val epgRefreshIntervalHours: StateFlow<Int> = userPreferencesDataStore.epgRefreshIntervalHours
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            UserPreferencesDataStore.DEFAULT_EPG_REFRESH_INTERVAL_HOURS,
+        )
+
     val autoUpdateCheckEnabled: StateFlow<Boolean> = userPreferencesDataStore.autoUpdateCheckEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -133,7 +145,10 @@ class SettingsViewModel @Inject constructor(
     fun syncNow() {
         val profile = activeProfile.value ?: return
         viewModelScope.launch {
-            catalogRepository.syncProfile(profile.id)
+            val result = catalogRepository.syncProfile(profile.id)
+            if (result is AppResult.Success) {
+                epgRepository.syncXmltv(profile.id)
+            }
         }
     }
 
@@ -193,6 +208,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { userPreferencesDataStore.setEpgTimeOffsetMinutes(minutes) }
     }
 
+    fun setEpgRefreshIntervalHours(hours: Int) {
+        viewModelScope.launch { userPreferencesDataStore.setEpgRefreshIntervalHours(hours) }
+    }
+
     fun setAutoUpdateCheckEnabled(enabled: Boolean) {
         viewModelScope.launch { userPreferencesDataStore.setAutoUpdateCheckEnabled(enabled) }
     }
@@ -212,6 +231,7 @@ class SettingsViewModel @Inject constructor(
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
             }
+            onlineSubtitleService.clearCachedSubtitles()
             _maintenanceStatus.value = doneMessage
         }
     }

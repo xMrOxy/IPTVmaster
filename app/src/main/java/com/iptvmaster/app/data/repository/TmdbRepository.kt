@@ -2,6 +2,8 @@ package com.iptvmaster.app.data.repository
 
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.core.common.DispatcherProvider
+import com.iptvmaster.app.core.common.TitleCleaner
+import com.iptvmaster.app.core.common.runCatchingCancellable
 import com.iptvmaster.app.core.network.TmdbApiService
 import com.iptvmaster.app.core.network.TmdbMovieDetailDto
 import com.iptvmaster.app.core.network.TmdbVideoDto
@@ -49,7 +51,7 @@ class TmdbRepository @Inject constructor(
         }
         cache[cacheKey]?.let { return@withContext it }
 
-        runCatching {
+        runCatchingCancellable {
             val movieId = parsedTmdbId ?: resolveMovieId(
                 apiKey = apiKey,
                 cleanedTitle = cleanedTitle,
@@ -71,7 +73,7 @@ class TmdbRepository @Inject constructor(
                     selectBestTrailerKey(primary.videos?.results.orEmpty(), langCode) == null
                 )
             val fallback = if (needsEnglishFallback) {
-                runCatching {
+                runCatchingCancellable {
                     apiService.getMovieDetails(
                         movieId = movieId,
                         apiKey = apiKey,
@@ -180,18 +182,6 @@ class TmdbRepository @Inject constructor(
 
         internal fun isValidYoutubeKey(key: String): Boolean = YOUTUBE_KEY_REGEX.matches(key)
 
-        private val LEADING_PROVIDER_PREFIX = Regex(
-            """^\s*(?:\[[^\]]*\]|\([^)]*\)|[A-Z]{2,4}\s*[:|\-–]\s*)+""",
-        )
-        private val BRACKET_TAG = Regex("""\[[^\]]*\]""")
-        private val QUALITY_TOKEN = Regex(
-            """\b(?:4K|UHD|FHD|HD|SD|HEVC|H\.?265|H\.?264|X265|X264|1080P|720P|2160P|HDR|MULTI|SUB\s*ITA|ITA|ENG|VOSTFR)\b""",
-            RegexOption.IGNORE_CASE,
-        )
-        private val YEAR_IN_PARENS = Regex("""\(\s*((?:19|20)\d{2})\s*\)""")
-        private val TRAILING_YEAR = Regex("""(?:\s+|-)\s*((?:19|20)\d{2})\s*$""")
-        private val MULTI_SPACE = Regex("""\s+""")
-
         internal fun toTmdbLanguage(locale: Locale): String {
             val lang = locale.language.lowercase(Locale.US).ifBlank { "en" }
             val country = locale.country.uppercase(Locale.US)
@@ -210,39 +200,9 @@ class TmdbRepository @Inject constructor(
             releaseDate: String? = null,
         ): Pair<String, Int?> {
             val maxValidYear = Calendar.getInstance().get(Calendar.YEAR) + 1
-            var title = rawName.trim()
-            var year = releaseDate?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..maxValidYear }
-
-            title = title.replace(LEADING_PROVIDER_PREFIX, "").trim()
-            title = title.replace(BRACKET_TAG, " ")
-
-            YEAR_IN_PARENS.find(title)?.let { match ->
-                val candidate = match.groupValues[1].toIntOrNull()
-                if (candidate != null && candidate in 1900..maxValidYear) {
-                    if (year == null) {
-                        year = candidate
-                    }
-                    title = title.removeRange(match.range)
-                }
-            }
-
-            title = title.replace(QUALITY_TOKEN, " ")
-
-            TRAILING_YEAR.find(title)?.let { match ->
-                val candidate = match.groupValues[1].toIntOrNull()
-                if (candidate != null && candidate in 1900..maxValidYear) {
-                    if (year == null) {
-                        year = candidate
-                    }
-                    title = title.removeRange(match.range)
-                }
-            }
-
-            title = title
-                .replace(MULTI_SPACE, " ")
-                .trim(' ', '-', '|', ':', '.', '_')
-
-            return title to year
+            val explicitYear = releaseDate?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..maxValidYear }
+            val cleaned = TitleCleaner.cleanTitleAndExtractYear(rawName, maxYear = maxValidYear)
+            return cleaned.title to (explicitYear ?: cleaned.year)
         }
 
         internal fun selectBestTrailerKey(

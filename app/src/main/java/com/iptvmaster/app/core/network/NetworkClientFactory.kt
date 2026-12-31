@@ -26,6 +26,7 @@ object NetworkClientFactory {
         connectTimeoutSeconds: Long = 30L,
         readTimeoutSeconds: Long = 120L,
         writeTimeoutSeconds: Long = 30L,
+        timeoutSecondsProvider: (() -> Int)? = null,
     ): OkHttpClient {
         val userAgentInterceptor = Interceptor { chain ->
             val original = chain.request()
@@ -39,7 +40,7 @@ object NetworkClientFactory {
             chain.proceed(request)
         }
 
-        return OkHttpClient.Builder()
+        val builder = OkHttpClient.Builder()
             .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
@@ -47,7 +48,18 @@ object NetworkClientFactory {
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
             .addInterceptor(userAgentInterceptor)
-            .build()
+
+        if (timeoutSecondsProvider != null) {
+            builder.addInterceptor { chain ->
+                val timeoutSec = timeoutSecondsProvider().coerceIn(5, 120)
+                chain
+                    .withConnectTimeout(timeoutSec, TimeUnit.SECONDS)
+                    .withReadTimeout(timeoutSec, TimeUnit.SECONDS)
+                    .proceed(chain.request())
+            }
+        }
+
+        return builder.build()
     }
 
     fun createRetrofit(

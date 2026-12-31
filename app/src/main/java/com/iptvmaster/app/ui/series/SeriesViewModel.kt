@@ -52,8 +52,7 @@ class SeriesViewModel @Inject constructor(
     val continueWatchingSeries: StateFlow<List<WatchHistoryItem>> = activeProfile
         .flatMapLatest { profile ->
             if (profile == null) flowOf(emptyList())
-            else userLibraryRepository.observeContinueWatching(profile.id, limit = 50)
-                .map { list -> list.filter { it.contentType == MediaType.SERIES } }
+            else userLibraryRepository.observeContinueWatchingByType(profile.id, MediaType.SERIES, limit = 50)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -66,7 +65,7 @@ class SeriesViewModel @Inject constructor(
     private val _selectedSeason = MutableStateFlow<Int?>(null)
     val selectedSeason: StateFlow<Int?> = _selectedSeason.asStateFlow()
 
-    private val _isLoadingDetail = MutableStateFlow(false)
+    private val _isLoadingDetail = MutableStateFlow(true)
     val isLoadingDetail: StateFlow<Boolean> = _isLoadingDetail.asStateFlow()
 
     val categories: StateFlow<List<Category>> = activeProfile
@@ -129,20 +128,23 @@ class SeriesViewModel @Inject constructor(
 
     fun loadDetail(seriesId: Long) {
         viewModelScope.launch {
-            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
             _isLoadingDetail.value = true
-            when (val res = catalogRepository.getSeriesDetail(profileId, seriesId)) {
-                is AppResult.Success -> {
-                    _seriesDetail.value = res.data.first
-                    _episodes.value = res.data.second
-                    val firstSeason = res.data.second.minOfOrNull { it.seasonNumber }
-                        ?: res.data.first.seasons.firstOrNull()?.seasonNumber
-                    _selectedSeason.value = firstSeason
-                }
+            try {
+                val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+                when (val res = catalogRepository.getSeriesDetail(profileId, seriesId)) {
+                    is AppResult.Success -> {
+                        _seriesDetail.value = res.data.first
+                        _episodes.value = res.data.second
+                        val firstSeason = res.data.second.minOfOrNull { it.seasonNumber }
+                            ?: res.data.first.seasons.firstOrNull()?.seasonNumber
+                        _selectedSeason.value = firstSeason
+                    }
 
-                is AppResult.Error -> Unit
+                    is AppResult.Error -> Unit
+                }
+            } finally {
+                _isLoadingDetail.value = false
             }
-            _isLoadingDetail.value = false
         }
     }
 

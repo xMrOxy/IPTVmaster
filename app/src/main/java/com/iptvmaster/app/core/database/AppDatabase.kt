@@ -35,7 +35,7 @@ import com.iptvmaster.app.core.database.entity.WatchHistoryEntity
         FavoriteEntity::class,
         WatchHistoryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -62,6 +62,12 @@ abstract class AppDatabase : RoomDatabase() {
                         "lastVodSyncAtMs = lastSyncAtMs, " +
                         "lastSeriesSyncAtMs = lastSyncAtMs",
                 )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN lastEpgSyncAtMs INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

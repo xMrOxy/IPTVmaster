@@ -157,7 +157,7 @@ class AppDatabaseTest {
     }
 
     @Test
-    fun epgDao_returnsCurrentAndNextAndPrunesExpired() = runTest {
+    fun epgDao_returnsCurrentAndNextAndMaxEndTime() = runTest {
         val p1 = db.profileDao().saveProfile(ProfileEntity(name = "P1", type = "XTREAM", createdAtMs = 1L))
 
         db.epgDao().insertBatch(
@@ -188,10 +188,7 @@ class AppDatabaseTest {
 
         val currentAndNext = db.epgDao().getCurrentAndNextForChannel(p1, "rai1.it", nowMs = 3000L)
         assertEquals(listOf("Current Show", "Next Show"), currentAndNext.map { it.title })
-
-        db.epgDao().deleteExpired(p1, cutoffMs = 2500L)
-        val remaining = db.epgDao().observeAllProgramsInWindow(p1, 0L, 10_000L).first()
-        assertEquals(listOf("Current Show", "Next Show"), remaining.map { it.title })
+        assertEquals(6000L, db.epgDao().getMaxEndTimeMs(p1))
     }
 
     @Test
@@ -250,6 +247,11 @@ class AppDatabaseTest {
         val history = db.watchHistoryDao().observeContinueWatching(p1).first()
         assertEquals(listOf("Episode 1", "Movie A"), history.map { it.title })
         assertEquals(200L, history.first().seriesId)
+
+        val vodOnly = db.watchHistoryDao().observeContinueWatchingByType(p1, "VOD", limit = 10).first()
+        assertEquals(listOf("Movie A"), vodOnly.map { it.title })
+        val seriesOnly = db.watchHistoryDao().observeContinueWatchingByType(p1, "SERIES", limit = 10).first()
+        assertEquals(listOf("Episode 1"), seriesOnly.map { it.title })
     }
 
     @Test

@@ -1,21 +1,10 @@
 package com.iptvmaster.app.ui.player
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.KeyEvent
-import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,96 +12,66 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.iptvmaster.app.R
-import com.iptvmaster.app.core.common.TimestampUtils
 import com.iptvmaster.app.core.player.OnlineSubtitleCandidate
-import com.iptvmaster.app.domain.model.MediaType
-import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
 import com.iptvmaster.app.ui.theme.IptvFocusGlow
 import com.iptvmaster.app.ui.theme.IptvPrimary
 import com.iptvmaster.app.ui.theme.IptvPrimaryContainer
-import com.iptvmaster.app.ui.theme.LocalSpacing
 import kotlinx.coroutines.delay
 
 @kotlin.OptIn(ExperimentalLayoutApi::class)
@@ -841,18 +800,18 @@ internal fun NerdStatsDialog(
     onDismiss: () -> Unit,
 ) {
     val rows = listOf(
-        "Resolution" to stats.resolution,
-        "FPS" to stats.fps,
-        "Video Codec" to stats.videoCodec,
-        "Video Bitrate" to stats.videoBitrate,
-        "Dropped Frames" to stats.droppedFrames.toString(),
-        "Audio Codec" to stats.audioCodec,
-        "Audio Format" to stats.audioFormat,
+        stringResource(R.string.player_info_resolution) to stats.resolution,
+        stringResource(R.string.player_info_fps) to stats.fps,
+        stringResource(R.string.player_info_video_codec) to stats.videoCodec,
+        stringResource(R.string.player_info_video_bitrate) to stats.videoBitrate,
+        stringResource(R.string.player_info_dropped_frames) to stats.droppedFrames.toString(),
+        stringResource(R.string.player_info_audio_codec) to stats.audioCodec,
+        stringResource(R.string.player_info_audio_format) to stats.audioFormat,
         stringResource(R.string.player_info_subtitles_label) to stats.subtitlesSummary,
-        "Buffer Ahead" to "${stats.bufferedAheadSec} (${stats.bufferedPercent}%)",
-        "Buffer Preset" to stats.bufferPreset,
-        "Stream Host" to stats.streamHost,
-        "User-Agent" to stats.userAgent,
+        stringResource(R.string.player_info_buffer_ahead) to "${stats.bufferedAheadSec} (${stats.bufferedPercent}%)",
+        stringResource(R.string.player_info_buffer_preset) to stats.bufferPreset,
+        stringResource(R.string.player_info_stream_host) to stats.streamHost,
+        stringResource(R.string.player_info_user_agent) to stats.userAgent,
     )
 
     AlertDialog(

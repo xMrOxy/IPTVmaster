@@ -18,7 +18,11 @@ interface UserLibraryRepository {
     ): Boolean
 
     fun observeContinueWatching(profileId: Long, limit: Int = 20): Flow<List<WatchHistoryItem>>
-    fun observeSeriesHistory(profileId: Long, seriesId: Long): Flow<List<WatchHistoryItem>>
+    fun observeContinueWatchingByType(
+        profileId: Long,
+        type: MediaType,
+        limit: Int = 20,
+    ): Flow<List<WatchHistoryItem>>
     suspend fun getResumePositionMs(profileId: Long, type: MediaType, contentId: Long): Long
     suspend fun saveWatchProgress(item: WatchHistoryItem)
     suspend fun removeWatchHistoryItem(profileId: Long, type: MediaType, contentId: Long)

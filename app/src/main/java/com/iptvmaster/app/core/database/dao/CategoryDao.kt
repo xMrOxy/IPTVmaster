@@ -37,12 +37,4 @@ interface CategoryDao {
             categories.chunked(500).forEach { insertAll(it) }
         }
     }
-
-    @Transaction
-    suspend fun replaceAllForProfile(profileId: Long, categories: List<CategoryEntity>) {
-        deleteByProfile(profileId)
-        if (categories.isNotEmpty()) {
-            categories.chunked(500).forEach { insertAll(it) }
-        }
-    }
 }

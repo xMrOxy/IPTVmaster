@@ -1,13 +1,20 @@
 package com.iptvmaster.app.data.repository
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
 import androidx.room.withTransaction
+import com.iptvmaster.app.R
+import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.common.runCatchingAppResult
+import com.iptvmaster.app.core.common.runCatchingCancellable
+import com.iptvmaster.app.core.common.systemDefaultLocale
+import com.iptvmaster.app.core.common.withAppLocale
 import com.iptvmaster.app.core.database.AppDatabase
 import com.iptvmaster.app.core.database.dao.CategoryDao
 import com.iptvmaster.app.core.database.dao.ChannelDao
@@ -38,6 +45,10 @@ import com.iptvmaster.app.domain.model.SeriesItem
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.domain.model.VodItem
 import com.iptvmaster.app.domain.repository.CatalogRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +67,7 @@ import kotlinx.serialization.json.Json
 
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val database: AppDatabase,
     private val profileDao: ProfileDao,
     private val categoryDao: CategoryDao,
@@ -123,9 +135,9 @@ class CatalogRepositoryImpl @Inject constructor(
         val liveFormat = preferences.preferredLiveFormat.firstOrNull() ?: "m3u8"
 
         val (catAction, stageCats, stageItems) = when (mediaType) {
-            MediaType.LIVE -> Triple("get_live_categories", "Fetching Live TV categories...", "Syncing Live TV channels...")
-            MediaType.VOD -> Triple("get_vod_categories", "Fetching Movie categories...", "Syncing Movies (VOD)...")
-            MediaType.SERIES -> Triple("get_series_categories", "Fetching Series categories...", "Syncing TV Series...")
+            MediaType.LIVE -> Triple("get_live_categories", localizedString(R.string.sync_stage_live_categories), localizedString(R.string.sync_stage_live))
+            MediaType.VOD -> Triple("get_vod_categories", localizedString(R.string.sync_stage_vod_categories), localizedString(R.string.sync_stage_vod))
+            MediaType.SERIES -> Triple("get_series_categories", localizedString(R.string.sync_stage_series_categories), localizedString(R.string.sync_stage_series))
         }
 
         _syncState.value = SyncState.InProgress(stageCats, 0.2f, targetType = mediaType)
@@ -186,7 +198,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val playerApiUrl = XtreamUrlBuilder.playerApiUrl(profile.serverUrl)
         val liveFormat = preferences.preferredLiveFormat.firstOrNull() ?: "m3u8"
 
-        _syncState.value = SyncState.InProgress("Fetching categories...", 0.1f)
+        _syncState.value = SyncState.InProgress(localizedString(R.string.sync_stage_categories), 0.1f)
         val liveCats = retryWithBackoff {
             apiService.getCategories(playerApiUrl, profile.username, profile.password, "get_live_categories")
         }.getOrDefault(emptyList())
@@ -199,17 +211,30 @@ class CatalogRepositoryImpl @Inject constructor(
             apiService.getCategories(playerApiUrl, profile.username, profile.password, "get_series_categories")
         }.getOrDefault(emptyList())
 
-        val allCategories = buildList {
-            liveCats.forEachIndexed { idx, dto -> add(dto.toEntity(profile.id, MediaType.LIVE, idx)) }
-            vodCats.forEachIndexed { idx, dto -> add(dto.toEntity(profile.id, MediaType.VOD, idx)) }
-            seriesCats.forEachIndexed { idx, dto -> add(dto.toEntity(profile.id, MediaType.SERIES, idx)) }
+        if (liveCats.isNotEmpty()) {
+            categoryDao.replaceByProfileAndType(
+                profileId = profile.id,
+                type = MediaType.LIVE.name,
+                categories = liveCats.mapIndexed { idx, dto -> dto.toEntity(profile.id, MediaType.LIVE, idx) },
+            )
         }
-        if (allCategories.isNotEmpty()) {
-            categoryDao.replaceAllForProfile(profile.id, allCategories)
+        if (vodCats.isNotEmpty()) {
+            categoryDao.replaceByProfileAndType(
+                profileId = profile.id,
+                type = MediaType.VOD.name,
+                categories = vodCats.mapIndexed { idx, dto -> dto.toEntity(profile.id, MediaType.VOD, idx) },
+            )
+        }
+        if (seriesCats.isNotEmpty()) {
+            categoryDao.replaceByProfileAndType(
+                profileId = profile.id,
+                type = MediaType.SERIES.name,
+                categories = seriesCats.mapIndexed { idx, dto -> dto.toEntity(profile.id, MediaType.SERIES, idx) },
+            )
         }
 
         delay(350L)
-        _syncState.value = SyncState.InProgress("Syncing Live TV channels...", 0.3f)
+        _syncState.value = SyncState.InProgress(localizedString(R.string.sync_stage_live), 0.3f)
         val liveResult = retryWithBackoff {
             apiService.getLiveStreams(playerApiUrl, profile.username, profile.password)
         }
@@ -229,7 +254,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
         delay(350L)
         val currentChannelsCount = liveDtos?.size ?: channelDao.countByProfile(profile.id)
-        _syncState.value = SyncState.InProgress("Syncing Movies (VOD)...", 0.6f, currentChannelsCount)
+        _syncState.value = SyncState.InProgress(localizedString(R.string.sync_stage_vod), 0.6f, currentChannelsCount)
         val vodResult = retryWithBackoff {
             apiService.getVodStreams(playerApiUrl, profile.username, profile.password)
         }
@@ -249,7 +274,7 @@ class CatalogRepositoryImpl @Inject constructor(
         delay(350L)
         val currentVodsCount = vodDtos?.size ?: vodDao.countByProfile(profile.id)
         _syncState.value = SyncState.InProgress(
-            "Syncing TV Series...",
+            localizedString(R.string.sync_stage_series),
             0.85f,
             currentChannelsCount + currentVodsCount,
         )
@@ -275,7 +300,7 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     private suspend fun syncM3u(profile: Profile, targetType: MediaType?) {
-        _syncState.value = SyncState.InProgress("Downloading M3U playlist...", 0.1f, targetType = targetType)
+        _syncState.value = SyncState.InProgress(localizedString(R.string.sync_stage_m3u_downloading), 0.1f, targetType = targetType)
         val responseBody = apiService.downloadStreaming(profile.m3uUrl)
 
         val liveCategories = linkedMapOf<String, CategoryEntity>()
@@ -286,9 +311,18 @@ class CatalogRepositoryImpl @Inject constructor(
         var vodsCount = 0
         var seriesCount = 0
 
-        responseBody.use { body ->
-            body.byteStream().use { stream ->
-                // Wrap delete + batch inserts in one transaction so mid-stream failures roll back.
+        val tempFile = File.createTempFile("m3u_${profile.id}_", ".tmp", context.cacheDir)
+        try {
+            // Download to cacheDir first so the SQLite write transaction is only held during local parsing.
+            responseBody.use { body ->
+                body.byteStream().use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        input.copyTo(output, bufferSize = 16 * 1024)
+                    }
+                }
+            }
+
+            FileInputStream(tempFile).buffered().use { stream ->
                 database.withTransaction {
                     m3uParser.parseStreaming(
                         inputStream = stream,
@@ -412,7 +446,7 @@ class CatalogRepositoryImpl @Inject constructor(
 
                             val total = channelsCount + vodsCount + seriesCount
                             _syncState.value = SyncState.InProgress(
-                                stage = "Parsed $total items...",
+                                stage = localizedString(R.string.sync_stage_m3u_parsed, total),
                                 progress = 0.65f,
                                 itemsProcessed = total,
                                 targetType = targetType,
@@ -421,6 +455,8 @@ class CatalogRepositoryImpl @Inject constructor(
                     )
                 }
             }
+        } finally {
+            tempFile.delete()
         }
 
         if (channelsCount + vodsCount + seriesCount == 0) {
@@ -442,8 +478,16 @@ class CatalogRepositoryImpl @Inject constructor(
             channelDao.pagingSource(profileId, categoryId)
         }.flow.map { pagingData -> pagingData.map { it.toDomain() } }
 
-    override fun observeChannelsByCategory(profileId: Long, categoryId: String?): Flow<List<Channel>> =
-        channelDao.observeByProfileAndCategory(profileId, categoryId).map { list -> list.map { it.toDomain() } }
+    override fun observeChannelsByCategory(
+        profileId: Long,
+        categoryId: String?,
+        limitWhenAll: Int,
+    ): Flow<List<Channel>> =
+        if (categoryId == null) {
+            channelDao.observeAllLimited(profileId, limitWhenAll)
+        } else {
+            channelDao.observeByProfileAndCategory(profileId, categoryId)
+        }.map { list -> list.map { it.toDomain() } }
 
     override fun observeTopChannels(profileId: Long, limit: Int): Flow<List<Channel>> =
         channelDao.observeTop(profileId, limit).map { list -> list.map { it.toDomain() } }
@@ -477,7 +521,7 @@ class CatalogRepositoryImpl @Inject constructor(
                 ?: error("Movie $vodId not found")
             val profile = profileDao.getById(profileId)?.toDomain()
             if (profile?.type == ProfileType.XTREAM && (forceRefresh || cached.detailUpdatedAtMs == null)) {
-                runCatching {
+                runCatchingCancellable {
                     val infoResponse = apiService.getVodInfo(
                         playerApiUrl = XtreamUrlBuilder.playerApiUrl(profile.serverUrl),
                         username = profile.username,
@@ -533,7 +577,7 @@ class CatalogRepositoryImpl @Inject constructor(
             if (profile?.type == ProfileType.XTREAM &&
                 (forceRefresh || cachedSeries.detailUpdatedAtMs == null || cachedEpisodes.isEmpty())
             ) {
-                runCatching {
+                runCatchingCancellable {
                     val response = apiService.getSeriesInfo(
                         playerApiUrl = XtreamUrlBuilder.playerApiUrl(profile.serverUrl),
                         username = profile.username,
@@ -588,27 +632,26 @@ class CatalogRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun observeEpisodes(profileId: Long, seriesId: Long): Flow<List<Episode>> =
-        episodeDao.observeBySeries(profileId, seriesId).map { list -> list.map { it.toDomain() } }
-
-    override suspend fun getEpisodeById(profileId: Long, episodeId: Long): Episode? =
-        withContext(dispatchers.io) {
-            episodeDao.getById(profileId, episodeId)?.toDomain()
-        }
-
     override fun searchSeries(profileId: Long, query: String, limit: Int): Flow<List<SeriesItem>> =
         seriesDao.search(profileId, query, limit).map { list -> list.map { it.toDomain(json) } }
 
     private suspend inline fun <T> retryWithBackoff(block: () -> T): Result<T> {
         val delaysMs = longArrayOf(1_500L, 4_000L)
-        var lastResult = runCatching { block() }
+        var lastResult = runCatchingCancellable { block() }
         if (lastResult.isSuccess) return lastResult
         for (waitMs in delaysMs) {
             delay(waitMs)
-            lastResult = runCatching { block() }
+            lastResult = runCatchingCancellable { block() }
             if (lastResult.isSuccess) return lastResult
         }
         return lastResult
+    }
+
+    private fun localizedString(@StringRes resId: Int, vararg args: Any): String {
+        val locale = AppLanguage.fromCode(preferences.currentAppLanguageCode())
+            .resolveLocale(context.systemDefaultLocale())
+        val (localizedContext, _) = context.withAppLocale(locale)
+        return localizedContext.getString(resId, *args)
     }
 
     companion object {

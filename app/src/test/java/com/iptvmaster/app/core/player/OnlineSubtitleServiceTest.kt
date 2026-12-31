@@ -48,6 +48,7 @@ class OnlineSubtitleServiceTest {
             dispatchers = dispatchers,
             cinemetaBaseUrl = baseUrl,
             openSubtitlesBaseUrl = baseUrl,
+            requireHttpsDownloads = false,
         )
     }
 
@@ -64,6 +65,47 @@ class OnlineSubtitleServiceTest {
 
         val dotted = OnlineSubtitleService.cleanTitleQuery("Breaking.Bad.S01E01.720p.BluRay.x264")
         assertEquals("Breaking Bad", dotted.title)
+
+        val futureYear = OnlineSubtitleService.cleanTitleQuery("Blade Runner 2049")
+        assertEquals("Blade Runner 2049", futureYear.title)
+        assertEquals(null, futureYear.year)
+    }
+
+    @Test
+    fun downloadRejectsHttpWhenHttpsRequiredAndClearsCache() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dispatchers = object : DispatcherProvider {
+            override val io: CoroutineDispatcher = Dispatchers.Unconfined
+            override val default: CoroutineDispatcher = Dispatchers.Unconfined
+            override val main: CoroutineDispatcher = Dispatchers.Unconfined
+        }
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        val strictService = OnlineSubtitleService(
+            context = context,
+            okHttpClient = OkHttpClient(),
+            json = NetworkClientFactory.createJson(),
+            dispatchers = dispatchers,
+            cinemetaBaseUrl = baseUrl,
+            openSubtitlesBaseUrl = baseUrl,
+            requireHttpsDownloads = true,
+        )
+        val candidate = OnlineSubtitleCandidate(
+            id = "http-1",
+            url = "$baseUrl/sub.srt",
+            languageCode3 = "ita",
+            languageCode1 = "it",
+            languageLabel = "Italian",
+            fileName = "sub.srt",
+            releaseName = null,
+            formatLabel = "SRT",
+        )
+        assertTrue(strictService.downloadSubtitle(candidate).isFailure)
+
+        val dir = java.io.File(context.cacheDir, "subtitles").apply { mkdirs() }
+        val dummy = java.io.File(dir, "dummy.srt").apply { writeText("test") }
+        assertTrue(dummy.exists())
+        strictService.clearCachedSubtitles()
+        assertTrue(!dummy.exists())
     }
 
     @Test

@@ -18,8 +18,12 @@ interface ChannelDao {
     )
     fun pagingSource(profileId: Long, categoryId: String?): PagingSource<Int, ChannelEntity>
 
-    @Query("SELECT * FROM channels WHERE profileId = :profileId ORDER BY num ASC, name ASC")
-    fun observeAllByProfile(profileId: Long): Flow<List<ChannelEntity>>
+    @Query(
+        "SELECT * FROM channels " +
+            "WHERE profileId = :profileId " +
+            "ORDER BY num ASC, name ASC LIMIT :limit",
+    )
+    fun observeAllLimited(profileId: Long, limit: Int = 500): Flow<List<ChannelEntity>>
 
     @Query(
         "SELECT * FROM channels " +

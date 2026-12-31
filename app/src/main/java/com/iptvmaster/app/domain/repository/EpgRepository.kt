@@ -38,5 +38,7 @@ interface EpgRepository {
         limit: Int = 10,
     ): AppResult<List<EpgProgram>>
 
+    suspend fun getMaxEndTimeMs(profileId: Long): Long?
+
     suspend fun syncXmltv(profileId: Long): AppResult<Int>
 }

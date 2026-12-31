@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -41,7 +42,7 @@ class LiveTvViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val epgRepository: EpgRepository,
     private val userLibraryRepository: UserLibraryRepository,
-    userPreferencesDataStore: UserPreferencesDataStore,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
     dispatchers: DispatcherProvider,
 ) : ViewModel() {
 
@@ -87,51 +88,22 @@ class LiveTvViewModel @Inject constructor(
         }
     }
 
-    val topChannels: StateFlow<List<Channel>> = activeProfile
-        .flatMapLatest { profile ->
-            if (profile == null) flowOf(emptyList())
-            else catalogRepository.observeTopChannels(profile.id, limit = 100)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     val selectedChannelEpg: StateFlow<List<EpgProgram>> = combine(
         activeProfile,
         _selectedChannel,
         epgWindowTickMs,
     ) { profile, channel, now -> Triple(profile?.id, channel, now) }
         .flatMapLatest { (profileId, channel, now) ->
-            val epgId = channel?.epgChannelId
-            if (profileId == null || epgId.isNullOrBlank()) {
+            if (profileId == null || channel == null) {
                 flowOf(emptyList())
             } else {
+                val epgId = channel.epgChannelId?.takeIf { it.isNotBlank() } ?: channel.id.toString()
                 epgRepository.observeProgramsForChannel(
                     profileId = profileId,
                     epgChannelId = epgId,
                     fromMs = now - 3_600_000L,
                     toMs = now + 24 * 3_600_000L,
                 )
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    // Scoped to the 100 channels rendered by EpgGuideScreen instead of all profile channels.
-    val guideWindowEpg: StateFlow<List<EpgProgram>> = combine(
-        activeProfile,
-        topChannels,
-        epgWindowTickMs,
-    ) { profile, channels, now ->
-        Triple(profile?.id, channels.mapNotNull { it.epgChannelId?.takeIf(String::isNotBlank) }.distinct(), now)
-    }
-        .flatMapLatest { (profileId, epgIds, now) ->
-            if (profileId == null || epgIds.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                epgRepository.observeProgramsInWindow(
-                    profileId = profileId,
-                    epgChannelIds = epgIds,
-                    fromMs = now - 3_600_000L,
-                    toMs = now + 12 * 3_600_000L,
-                ).debounce(250L)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -181,17 +153,36 @@ class LiveTvViewModel @Inject constructor(
     private var epgAutoSyncAttempted = false
 
     fun ensureEpgLoaded() {
-        if (epgAutoSyncAttempted) return
+        if (epgAutoSyncAttempted || _isSyncingEpg.value) return
         viewModelScope.launch {
-            if (guideWindowEpg.value.isNotEmpty() || currentProgramsByChannel.value.isNotEmpty()) {
-                epgAutoSyncAttempted = true
+            val profile = activeProfile.value ?: profileRepository.getActiveProfile() ?: return@launch
+            epgAutoSyncAttempted = true
+
+            val intervalHours = userPreferencesDataStore.epgRefreshIntervalHours.first()
+            if (intervalHours == UserPreferencesDataStore.EPG_REFRESH_NEVER) {
                 return@launch
             }
-            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
-            epgAutoSyncAttempted = true
+
+            val shouldSync = if (intervalHours == UserPreferencesDataStore.EPG_REFRESH_ALWAYS) {
+                true
+            } else {
+                val now = System.currentTimeMillis()
+                val ttlMs = intervalHours * 3_600_000L
+                val maxEndTimeMs = epgRepository.getMaxEndTimeMs(profile.id)
+                val lastSyncMs = profile.lastEpgSyncAtMs
+                val expiringSoon = maxEndTimeMs != null &&
+                    maxEndTimeMs < now + EPG_EXPIRY_LOOKAHEAD_MS &&
+                    (now - lastSyncMs) > EPG_SHORT_HORIZON_COOLDOWN_MS
+                maxEndTimeMs == null || expiringSoon || (now - lastSyncMs) > ttlMs
+            }
+
+            if (!shouldSync) return@launch
             _isSyncingEpg.value = true
-            epgRepository.syncXmltv(profileId)
-            _isSyncingEpg.value = false
+            try {
+                epgRepository.syncXmltv(profile.id)
+            } finally {
+                _isSyncingEpg.value = false
+            }
         }
     }
 
@@ -226,7 +217,7 @@ class LiveTvViewModel @Inject constructor(
             epgRepository.refreshShortEpg(
                 profileId = profileId,
                 streamId = channel.id,
-                epgChannelId = channel.epgChannelId ?: channel.id.toString(),
+                epgChannelId = channel.epgChannelId?.takeIf { it.isNotBlank() } ?: channel.id.toString(),
             )
         }
     }
@@ -236,9 +227,17 @@ class LiveTvViewModel @Inject constructor(
         viewModelScope.launch {
             val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
             _isSyncingEpg.value = true
-            epgRepository.syncXmltv(profileId)
-            _isSyncingEpg.value = false
+            try {
+                epgRepository.syncXmltv(profileId)
+            } finally {
+                _isSyncingEpg.value = false
+            }
         }
+    }
+
+    companion object {
+        private const val EPG_EXPIRY_LOOKAHEAD_MS = 6 * 3_600_000L
+        private const val EPG_SHORT_HORIZON_COOLDOWN_MS = 15 * 60_000L
     }
 
     fun toggleFavorite(channel: Channel) {
