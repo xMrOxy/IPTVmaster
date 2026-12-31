@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
@@ -218,7 +219,11 @@ fun <T : Any> CatalogMediaBrowser(
             }
 
             pagedItems.itemCount == 0 -> {
-                EmptyState(title = emptyCatalogTitle, subtitle = emptyCatalogSubtitle)
+                if (pagedItems.loadState.refresh is LoadState.Loading) {
+                    LoadingState()
+                } else {
+                    EmptyState(title = emptyCatalogTitle, subtitle = emptyCatalogSubtitle)
+                }
             }
 
             else -> {

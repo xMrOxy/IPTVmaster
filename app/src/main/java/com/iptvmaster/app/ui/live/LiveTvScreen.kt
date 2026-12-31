@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.iptvmaster.app.R
@@ -75,6 +76,7 @@ import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.ui.components.CatalogBrowserScaffold
 import com.iptvmaster.app.ui.components.EmptyState
 import com.iptvmaster.app.ui.components.FocusableCard
+import com.iptvmaster.app.ui.components.LoadingState
 import com.iptvmaster.app.ui.theme.IptvFocusBorder
 import com.iptvmaster.app.ui.theme.IptvOutline
 import com.iptvmaster.app.ui.theme.IptvSurface
@@ -169,10 +171,14 @@ fun LiveTvScreen(
                 }
             }
         } else if (channels.itemCount == 0) {
-            EmptyState(
-                title = stringResource(R.string.live_empty_title),
-                subtitle = stringResource(R.string.live_empty_subtitle),
-            )
+            if (channels.loadState.refresh is LoadState.Loading) {
+                LoadingState()
+            } else {
+                EmptyState(
+                    title = stringResource(R.string.live_empty_title),
+                    subtitle = stringResource(R.string.live_empty_subtitle),
+                )
+            }
         } else {
             LazyVerticalGrid(
                 state = gridState,

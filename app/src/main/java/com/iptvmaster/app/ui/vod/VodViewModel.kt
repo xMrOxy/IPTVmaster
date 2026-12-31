@@ -26,9 +26,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -77,12 +79,12 @@ class VodViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val vodsPaged: Flow<PagingData<VodItem>> = combine(
-        activeProfile,
+        activeProfile.mapNotNull { it?.id }.distinctUntilChanged(),
         _selectedCategoryId,
-    ) { profile, categoryId -> profile?.id to categoryId }
+    ) { profileId, categoryId -> profileId to categoryId }
+        .distinctUntilChanged()
         .flatMapLatest { (profileId, categoryId) ->
-            if (profileId == null) flowOf(PagingData.empty())
-            else catalogRepository.observeVodsPaged(profileId, categoryId)
+            catalogRepository.observeVodsPaged(profileId, categoryId)
         }
         .cachedIn(viewModelScope)
 
