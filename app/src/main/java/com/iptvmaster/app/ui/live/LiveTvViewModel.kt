@@ -26,12 +26,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -72,12 +74,12 @@ class LiveTvViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val channelsPaged: Flow<PagingData<Channel>> = combine(
-        activeProfile,
+        activeProfile.mapNotNull { it?.id }.distinctUntilChanged(),
         _selectedCategoryId,
-    ) { profile, categoryId -> profile?.id to categoryId }
+    ) { profileId, categoryId -> profileId to categoryId }
+        .distinctUntilChanged()
         .flatMapLatest { (profileId, categoryId) ->
-            if (profileId == null) flowOf(PagingData.empty())
-            else catalogRepository.observeChannelsPaged(profileId, categoryId)
+            catalogRepository.observeChannelsPaged(profileId, categoryId)
         }
         .cachedIn(viewModelScope)
 
