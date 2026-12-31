@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.R
 import com.iptvmaster.app.core.common.AppLanguage
+import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
@@ -103,6 +104,7 @@ internal enum class ActiveDialog {
     AUDIO_BOOST,
     SEEK_STEP,
     EPG_OFFSET,
+    EPG_REFRESH_INTERVAL,
     CONFIRM_CLEAR_CACHE,
     CONFIRM_CLEAR_HISTORY,
     CONFIRM_RESET_PREFS,
@@ -230,15 +232,17 @@ fun SettingsCategoryScreen(
     val seekStep by viewModel.seekStepSeconds.collectAsStateWithLifecycle()
     val liveMiniPlayerOnBack by viewModel.liveMiniPlayerOnBack.collectAsStateWithLifecycle()
     val epgOffset by viewModel.epgTimeOffsetMinutes.collectAsStateWithLifecycle()
+    val epgRefreshIntervalHours by viewModel.epgRefreshIntervalHours.collectAsStateWithLifecycle()
     val autoUpdateEnabled by viewModel.autoUpdateCheckEnabled.collectAsStateWithLifecycle()
     val autoSyncOnStartup by viewModel.autoSyncOnStartup.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val catalogStats by viewModel.catalogStats.collectAsStateWithLifecycle()
     val maintenanceStatus by viewModel.maintenanceStatus.collectAsStateWithLifecycle()
 
+    val appLocale = LocalAppLocale.current
     val systemLocale = remember(context) { context.systemDefaultLocale() }
-    val systemLanguageDisplay = remember(systemLocale) {
-        systemLocale.displayLanguage.replaceFirstChar { it.uppercase() }
+    val systemLanguageDisplay = remember(systemLocale, appLocale) {
+        systemLocale.getDisplayLanguage(appLocale).replaceFirstChar { it.titlecase(appLocale) }
     }
     val currentLanguageLabel = when (appLanguage) {
         AppLanguage.SYSTEM -> stringResource(R.string.settings_language_system, systemLanguageDisplay)
@@ -370,6 +374,15 @@ fun SettingsCategoryScreen(
                                 subtitle = stringResource(R.string.settings_epg_offset_subtitle),
                                 value = offsetLabel,
                                 onClick = { activeDialog = ActiveDialog.EPG_OFFSET },
+                            )
+                        }
+                        item {
+                            val refreshLabel = epgRefreshIntervalLabel(epgRefreshIntervalHours)
+                            SettingsOptionRow(
+                                title = stringResource(R.string.settings_epg_refresh_title),
+                                subtitle = stringResource(R.string.settings_epg_refresh_subtitle),
+                                value = refreshLabel,
+                                onClick = { activeDialog = ActiveDialog.EPG_REFRESH_INTERVAL },
                             )
                         }
                     }
@@ -612,7 +625,15 @@ fun SettingsCategoryScreen(
         audioBoost = audioBoost,
         seekStep = seekStep,
         epgOffset = epgOffset,
+        epgRefreshIntervalHours = epgRefreshIntervalHours,
     )
+}
+
+@Composable
+internal fun epgRefreshIntervalLabel(hours: Int): String = when (hours) {
+    0 -> stringResource(R.string.settings_epg_refresh_always)
+    -1 -> stringResource(R.string.settings_epg_refresh_never)
+    else -> stringResource(R.string.settings_epg_refresh_hours, hours)
 }
 
 @Composable

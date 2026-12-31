@@ -54,8 +54,13 @@ class UserLibraryRepositoryImpl @Inject constructor(
     override fun observeContinueWatching(profileId: Long, limit: Int): Flow<List<WatchHistoryItem>> =
         watchHistoryDao.observeContinueWatching(profileId, limit).map { list -> list.map { it.toDomain() } }
 
-    override fun observeSeriesHistory(profileId: Long, seriesId: Long): Flow<List<WatchHistoryItem>> =
-        watchHistoryDao.observeBySeries(profileId, seriesId).map { list -> list.map { it.toDomain() } }
+    override fun observeContinueWatchingByType(
+        profileId: Long,
+        type: MediaType,
+        limit: Int,
+    ): Flow<List<WatchHistoryItem>> =
+        watchHistoryDao.observeContinueWatchingByType(profileId, type.name, limit)
+            .map { list -> list.map { it.toDomain() } }
 
     override suspend fun getResumePositionMs(
         profileId: Long,

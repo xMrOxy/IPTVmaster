@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iptvmaster.app.R
+import com.iptvmaster.app.core.network.SpeedTestPhase
 import com.iptvmaster.app.core.network.SpeedTestState
 import java.util.Locale
 import kotlin.math.cos
@@ -290,7 +291,12 @@ fun SpeedTestScreen(
 
                     val statusText = when (val s = state) {
                         SpeedTestState.Idle -> stringResource(R.string.speedtest_idle_hint)
-                        is SpeedTestState.Running -> s.phase
+                        is SpeedTestState.Running -> when (s.phaseType) {
+                            SpeedTestPhase.CONNECTING -> stringResource(R.string.speedtest_phase_connecting, s.phaseHost)
+                            SpeedTestPhase.PING -> stringResource(R.string.speedtest_phase_ping, s.phaseHost, s.pingSampleIndex, s.pingTotalSamples)
+                            SpeedTestPhase.DOWNLOADING -> stringResource(R.string.speedtest_phase_downloading, s.phaseHost)
+                            SpeedTestPhase.UPLOADING -> stringResource(R.string.speedtest_phase_uploading, s.phaseHost)
+                        }
                         is SpeedTestState.Error -> stringResource(R.string.speedtest_error, s.message)
                         is SpeedTestState.Completed -> ""
                     }
@@ -356,7 +362,7 @@ fun SpeedTestScreen(
                                 NerdStat("Ping (${done.pingServerHost})", "${done.pingMs} ms", Modifier.weight(1f))
                                 NerdStat("Min / Max", "${done.pingMinMs}/${done.pingMaxMs} ms", Modifier.weight(1f))
                                 NerdStat("Jitter", String.format(Locale.US, "%.1f ms", done.jitterMs), Modifier.weight(1f))
-                                NerdStat("Loss", "${done.packetLossPercent}%", Modifier.weight(1f))
+                                NerdStat(stringResource(R.string.speedtest_loss), "${done.packetLossPercent}%", Modifier.weight(1f))
                                 NerdStat(stringResource(R.string.speedtest_peak_dl), String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
                                 NerdStat(stringResource(R.string.speedtest_data_dl_ul), String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
                             }
@@ -379,7 +385,7 @@ fun SpeedTestScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceEvenly,
                                 ) {
-                                    NerdStat("Loss", "${done.packetLossPercent}%", Modifier.weight(1f))
+                                    NerdStat(stringResource(R.string.speedtest_loss), "${done.packetLossPercent}%", Modifier.weight(1f))
                                     NerdStat(stringResource(R.string.speedtest_peak_dl), String.format(Locale.US, "%.1f Mbps", done.downloadPeakMbps), Modifier.weight(1f))
                                     NerdStat(stringResource(R.string.speedtest_data_dl_ul), String.format(Locale.US, "%.0f/%.0f MB", done.downloadedMb, done.uploadedMb), Modifier.weight(1f))
                                 }

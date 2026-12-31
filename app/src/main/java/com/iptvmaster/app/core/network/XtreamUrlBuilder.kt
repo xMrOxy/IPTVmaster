@@ -77,6 +77,27 @@ object XtreamUrlBuilder {
         extension: String = "mp4",
     ): String = buildMediaUrl(serverUrl, "series", username, password, episodeId, extension, "mp4")
 
+    fun applyLiveFormat(streamUrl: String, preferredFormat: String): String {
+        val targetExt = preferredFormat.trim().lowercase().trimStart('.')
+        if (targetExt != "m3u8" && targetExt != "ts") return streamUrl
+        val parsed = streamUrl.toHttpUrlOrNull() ?: return streamUrl
+        val segments = parsed.pathSegments
+        if (segments.size < 4 || !segments[segments.size - 4].equals("live", ignoreCase = true)) {
+            return streamUrl
+        }
+        val last = segments.last()
+        val updatedLast = when {
+            last.endsWith(".m3u8", ignoreCase = true) -> last.dropLast(5) + ".$targetExt"
+            last.endsWith(".ts", ignoreCase = true) -> last.dropLast(3) + ".$targetExt"
+            else -> return streamUrl
+        }
+        if (updatedLast == last) return streamUrl
+        return parsed.newBuilder()
+            .setPathSegment(segments.lastIndex, updatedLast)
+            .build()
+            .toString()
+    }
+
     private fun buildMediaUrl(
         serverUrl: String,
         kind: String,

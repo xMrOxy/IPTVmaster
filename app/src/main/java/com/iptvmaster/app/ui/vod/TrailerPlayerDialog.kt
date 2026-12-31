@@ -33,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -107,43 +106,6 @@ fun TrailerPlayerDialog(
     }
     val watchUrl = remember(youtubeKey) {
         "https://www.youtube.com/watch?v=$youtubeKey"
-    }
-
-    val webView = remember(context) {
-        WebView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            setBackgroundColor(AndroidColor.BLACK)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                ): Boolean {
-                    val host = request?.url?.host.orEmpty()
-                    return !(host.contains("youtube") || host.contains("googlevideo") || host.contains("ytimg"))
-                }
-            }
-        }
-    }
-
-    DisposableEffect(webView, embedHtml, baseUrl) {
-        // Explicit HTTPS baseUrl supplies a valid Referer header to avoid YouTube Error 153.
-        webView.loadDataWithBaseURL(baseUrl, embedHtml, "text/html", "utf-8", null)
-        onDispose {
-            runCatching {
-                webView.stopLoading()
-                webView.loadUrl("about:blank")
-                webView.onPause()
-                webView.removeAllViews()
-                webView.destroy()
-            }
-        }
     }
 
     LaunchedEffect(Unit) {
@@ -243,12 +205,65 @@ fun TrailerPlayerDialog(
                             .background(Color.Black),
                     ) {
                         AndroidView(
-                            factory = { webView },
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                    )
+                                    setBackgroundColor(AndroidColor.BLACK)
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    webChromeClient = WebChromeClient()
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: WebResourceRequest?,
+                                        ): Boolean = !isAllowedTrailerUrl(request?.url)
+                                    }
+                                }
+                            },
+                            update = { view ->
+                                val loadKey = "$baseUrl|$youtubeKey"
+                                if (view.tag != loadKey) {
+                                    view.tag = loadKey
+                                    // Explicit HTTPS baseUrl supplies a valid Referer header to avoid YouTube Error 153.
+                                    view.loadDataWithBaseURL(baseUrl, embedHtml, "text/html", "utf-8", null)
+                                }
+                            },
+                            onRelease = { view ->
+                                runCatching {
+                                    view.stopLoading()
+                                    view.loadUrl("about:blank")
+                                    view.onPause()
+                                    view.removeAllViews()
+                                    view.destroy()
+                                }
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+private val ALLOWED_TRAILER_HOSTS = setOf(
+    "youtube.com",
+    "youtube-nocookie.com",
+    "googlevideo.com",
+    "ytimg.com",
+)
+
+internal fun isAllowedTrailerUrl(uri: Uri?): Boolean {
+    if (uri == null) return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host?.lowercase() ?: return false
+    return ALLOWED_TRAILER_HOSTS.any { allowed ->
+        host == allowed || host.endsWith(".$allowed")
     }
 }

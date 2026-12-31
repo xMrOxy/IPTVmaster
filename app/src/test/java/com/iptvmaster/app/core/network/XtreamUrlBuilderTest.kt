@@ -55,4 +55,20 @@ class XtreamUrlBuilderTest {
             XtreamUrlBuilder.seriesEpisodeUrl("https://iptv.example.com", user, pass, 303L, "mkv"),
         )
     }
+
+    @Test
+    fun `applyLiveFormat rewrites live stream extension without touching vod or series`() {
+        assertEquals(
+            "https://iptv.example.com/live/u/p/101.ts",
+            XtreamUrlBuilder.applyLiveFormat("https://iptv.example.com/live/u/p/101.m3u8", "ts"),
+        )
+        assertEquals(
+            "https://iptv.example.com/live/u/p/101.m3u8",
+            XtreamUrlBuilder.applyLiveFormat("https://iptv.example.com/live/u/p/101.ts", "m3u8"),
+        )
+        assertEquals(
+            "https://iptv.example.com/movie/u/p/202.mp4",
+            XtreamUrlBuilder.applyLiveFormat("https://iptv.example.com/movie/u/p/202.mp4", "ts"),
+        )
+    }
 }

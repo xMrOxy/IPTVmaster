@@ -4,8 +4,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MimeTypes
 import com.iptvmaster.app.core.common.DispatcherProvider
+import com.iptvmaster.app.core.common.TitleCleaner
+import com.iptvmaster.app.core.common.runCatchingCancellable
 import com.iptvmaster.app.domain.model.MediaType
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -16,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -79,6 +83,7 @@ class OnlineSubtitleService(
     private val dispatchers: DispatcherProvider,
     private val cinemetaBaseUrl: String,
     private val openSubtitlesBaseUrl: String,
+    private val requireHttpsDownloads: Boolean = true,
 ) {
     @Inject
     constructor(
@@ -101,8 +106,9 @@ class OnlineSubtitleService(
         season: Int? = null,
         episode: Int? = null,
         preferredLanguage: String? = null,
+        displayLocale: Locale = Locale.getDefault(),
     ): Result<OnlineSubtitleSearchResult> = withContext(dispatchers.io) {
-        runCatching {
+        runCatchingCancellable {
             val cleaned = cleanTitleQuery(rawQuery)
             val queryText = cleaned.title.ifBlank { rawQuery.trim() }
             require(queryText.isNotBlank()) { "Query is empty" }
@@ -120,7 +126,7 @@ class OnlineSubtitleService(
 
             val imdbId = meta?.imdbId?.takeIf { it.startsWith("tt") }
                 ?: meta?.id?.takeIf { it.startsWith("tt") }
-                ?: return@runCatching OnlineSubtitleSearchResult(
+                ?: return@runCatchingCancellable OnlineSubtitleSearchResult(
                     matchedTitle = null,
                     matchedYear = null,
                     imdbId = null,
@@ -147,7 +153,7 @@ class OnlineSubtitleService(
                 .map { dto ->
                     val code3 = dto.lang.trim().lowercase(Locale.US)
                     val code1 = iso3ToIso1(code3)
-                    val label = languageDisplayName(code1, code3)
+                    val label = languageDisplayName(code1, code3, displayLocale)
                     val fileName = dto.subtitleFileName?.takeIf { it.isNotBlank() }
                         ?: dto.movieReleaseName?.takeIf { it.isNotBlank() }
                         ?: "${meta?.name ?: queryText}.srt"
@@ -191,7 +197,7 @@ class OnlineSubtitleService(
     suspend fun downloadSubtitle(
         candidate: OnlineSubtitleCandidate,
     ): Result<ExternalSubtitleTrack> = withContext(dispatchers.io) {
-        runCatching {
+        runCatchingCancellable {
             val bytes = executeGetBytes(candidate.url)
             require(bytes.isNotEmpty()) { "Empty subtitle file" }
 
@@ -222,6 +228,12 @@ class OnlineSubtitleService(
         }
     }
 
+    suspend fun clearCachedSubtitles() {
+        withContext(dispatchers.io) {
+            File(context.cacheDir, SUBTITLES_DIR).listFiles()?.forEach { it.delete() }
+        }
+    }
+
     private fun resolveCinemetaMeta(
         queryText: String,
         preferredYear: Int?,
@@ -240,46 +252,74 @@ class OnlineSubtitleService(
         return metas.first()
     }
 
-    private fun executeGet(url: String): String {
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .build()
-        okHttpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code} for $url")
-            }
-            return response.body?.string().orEmpty()
-        }
-    }
+    private fun executeGet(url: String): String =
+        String(executeGetBytes(url), StandardCharsets.UTF_8)
 
     private fun executeGetBytes(url: String): ByteArray {
-        val request = Request.Builder()
-            .url(url)
-            .get()
+        val safeClient = okHttpClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
-        okHttpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code} for $url")
+
+        var currentUrl = url
+        var hops = 0
+        while (true) {
+            val parsed = currentUrl.toHttpUrlOrNull()
+                ?: throw IllegalStateException("Invalid subtitle URL: $currentUrl")
+            if (requireHttpsDownloads && !parsed.isHttps) {
+                throw IllegalStateException("Refusing non-HTTPS subtitle URL")
             }
-            return response.body?.bytes() ?: ByteArray(0)
+            val request = Request.Builder()
+                .url(parsed)
+                .get()
+                .build()
+            val response = safeClient.newCall(request).execute()
+            if (response.code in REDIRECT_CODES) {
+                val location = response.header("Location")
+                response.close()
+                if (location.isNullOrBlank() || hops >= MAX_REDIRECTS) {
+                    throw IllegalStateException("Too many or invalid redirects for subtitle")
+                }
+                currentUrl = parsed.resolve(location)?.toString()
+                    ?: throw IllegalStateException("Invalid redirect URL for subtitle")
+                hops++
+                continue
+            }
+            response.use { res ->
+                if (!res.isSuccessful) {
+                    throw IllegalStateException("HTTP ${res.code} for $currentUrl")
+                }
+                val body = res.body ?: return ByteArray(0)
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8 * 1024)
+                var total = 0
+                body.byteStream().use { input ->
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_SUBTITLE_BYTES) {
+                            throw IllegalStateException("Subtitle exceeds 2 MB limit")
+                        }
+                        out.write(buf, 0, read)
+                    }
+                }
+                return out.toByteArray()
+            }
         }
     }
 
     companion object {
         private const val DEFAULT_CINEMETA_BASE_URL = "https://v3-cinemeta.strem.io"
         private const val DEFAULT_OPENSUBTITLES_BASE_URL = "https://opensubtitles-v3.strem.io"
+        private const val SUBTITLES_DIR = "subtitles"
+        private const val MAX_SUBTITLE_BYTES = 2 * 1024 * 1024
+        private const val MAX_REDIRECTS = 5
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
         private val IMDB_REGEX = Regex("\\btt\\d{6,10}\\b", RegexOption.IGNORE_CASE)
-        private val YEAR_REGEX = Regex("(?:\\(|\\[|\\s)((?:19|20)\\d{2})(?:\\)|\\]|\\b)")
-        private val BRACKET_TAG_REGEX = Regex("\\[[^\\]]*]|\\([^)]*(?:ita|eng|sub|4k|uhd|hdr|1080p|720p|h264|h265|hevc|x264|x265|bluray|web|dvd|rip|multi)[^)]*\\)", RegexOption.IGNORE_CASE)
-        private val SERIES_EP_TOKEN_REGEX = Regex("\\bS\\d{1,2}E\\d{1,3}\\b|\\b\\d{1,2}x\\d{1,3}\\b", RegexOption.IGNORE_CASE)
         private val SEASON_EPISODE_EXTRACT_REGEX = Regex("S(\\d{1,2})\\s*E(\\d{1,3})", RegexOption.IGNORE_CASE)
         private val ALT_SEASON_EPISODE_REGEX = Regex("(\\d{1,2})x(\\d{1,3})", RegexOption.IGNORE_CASE)
-        private val NOISE_TOKEN_REGEX = Regex(
-            "\\b(?:2160p|1080p|720p|480p|4k|uhd|fhd|hd|hdr|hdr10|dv|dolby|h264|h265|hevc|x264|x265|web-?dl|webrip|bluray|bdrip|dvdrip|ita|eng|sub-?ita|multi|dual|ac3|aac|dts)\\b",
-            RegexOption.IGNORE_CASE,
-        )
 
         private val ISO3_TO_ISO1 = mapOf(
             "ita" to "it",
@@ -321,23 +361,8 @@ class OnlineSubtitleService(
         )
 
         fun cleanTitleQuery(rawTitle: String): CleanedTitleQuery {
-            val year = YEAR_REGEX.findAll(rawTitle).lastOrNull()?.groupValues?.getOrNull(1)?.toIntOrNull()
-            var normalized = rawTitle.replace('_', ' ')
-            if (!normalized.contains(' ') && normalized.count { it == '.' } >= 2) {
-                normalized = normalized.replace('.', ' ')
-            }
-            var cleaned = normalized
-                .replace(BRACKET_TAG_REGEX, " ")
-                .replace(SERIES_EP_TOKEN_REGEX, " ")
-                .replace(NOISE_TOKEN_REGEX, " ")
-            if (year != null) {
-                cleaned = cleaned.replace("($year)", " ").replace("[$year]", " ").replace(Regex("\\b$year\\b"), " ")
-            }
-            cleaned = cleaned
-                .replace(Regex("^[-|:•.\\s]+|[-|:•.\\s]+$"), "")
-                .replace(Regex("\\s{2,}"), " ")
-                .trim()
-            return CleanedTitleQuery(title = cleaned, year = year)
+            val cleaned = TitleCleaner.cleanTitleAndExtractYear(rawTitle)
+            return CleanedTitleQuery(title = cleaned.title, year = cleaned.year)
         }
 
         fun parseSeasonEpisode(subtitle: String?, title: String?): Pair<Int, Int>? {
@@ -369,12 +394,12 @@ class OnlineSubtitleService(
             return if (base.length == 2) base else iso3ToIso1(base)
         }
 
-        private fun languageDisplayName(code1: String?, code3: String): String {
+        private fun languageDisplayName(code1: String?, code3: String, displayLocale: Locale): String {
             val tag = code1 ?: code3
             if (tag.isBlank()) return "Unknown"
-            val name = Locale.forLanguageTag(tag).getDisplayLanguage(Locale.getDefault())
+            val name = Locale.forLanguageTag(tag).getDisplayLanguage(displayLocale)
             return if (name.isNotBlank() && !name.equals(tag, ignoreCase = true)) {
-                name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(displayLocale) else it.toString() }
             } else {
                 tag.uppercase(Locale.US)
             }

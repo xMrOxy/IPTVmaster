@@ -194,10 +194,24 @@ class IptvSubtitleSupportTest {
                 Uri.fromFile(srtFile),
                 player.currentMediaItem?.localConfiguration?.subtitleConfigurations?.first()?.uri,
             )
+            controller.selectSubtitleTrack(null)
+            assertEquals(null, controller.state.value.activeExternalSubtitle)
             controller.release()
         } finally {
             srtFile.delete()
             server.shutdown()
         }
+    }
+
+    @Test
+    fun vobSubParserCapsOversizedHeaderWithoutCrashing() {
+        val oversized = ByteArray(300 * 1024) { 0x41 }
+        val parser = VobSubSubtitleParser(listOf(oversized))
+        var emitted: CuesWithTiming? = null
+        parser.parse(byteArrayOf(0, 4, 0, 0), 0, 4, SubtitleParser.OutputOptions.allCues()) {
+            emitted = it
+        }
+        assertNotNull(emitted)
+        assertTrue(emitted!!.cues.isEmpty())
     }
 }

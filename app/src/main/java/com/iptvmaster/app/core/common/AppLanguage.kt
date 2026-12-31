@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.os.Build
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Locale
 
@@ -33,12 +32,7 @@ val LocalAppLocale = staticCompositionLocalOf<Locale> { Locale.getDefault() }
 
 fun Context.systemDefaultLocale(): Locale {
     val sysConfig = Resources.getSystem().configuration
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        sysConfig.locales.get(0) ?: Locale.getDefault()
-    } else {
-        @Suppress("DEPRECATION")
-        sysConfig.locale ?: Locale.getDefault()
-    }
+    return sysConfig.locales.get(0) ?: Locale.getDefault()
 }
 
 fun Context.withAppLocale(

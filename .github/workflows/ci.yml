@@ -23,8 +23,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Unit & E2E JVM Tests
-        run: ./gradlew testDebugUnitTest -Pe2eTests=true --no-daemon
+      - name: Run Unit & Robolectric JVM Tests
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon

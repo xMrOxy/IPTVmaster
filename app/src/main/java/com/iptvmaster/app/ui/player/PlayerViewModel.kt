@@ -3,6 +3,7 @@ package com.iptvmaster.app.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.DispatcherProvider
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.player.IptvPlayerController
@@ -10,6 +11,8 @@ import com.iptvmaster.app.core.player.MediaTrackOption
 import com.iptvmaster.app.core.player.OnlineSubtitleCandidate
 import com.iptvmaster.app.core.player.OnlineSubtitleService
 import com.iptvmaster.app.core.player.PipManager
+import com.iptvmaster.app.core.player.PlaybackProgress
+import com.iptvmaster.app.core.player.PlayerNerdStats
 import com.iptvmaster.app.core.player.PlayerState
 import com.iptvmaster.app.domain.model.Category
 import com.iptvmaster.app.domain.model.Channel
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -75,7 +79,14 @@ class PlayerViewModel @Inject constructor(
     // Outlives viewModelScope so final watch-progress writes in onCleared() are not cancelled.
     private val persistScope = CoroutineScope(SupervisorJob() + dispatchers.io)
 
+    private sealed interface LiveCategoryFilter {
+        data object Unresolved : LiveCategoryFilter
+        data class Selected(val categoryId: String?) : LiveCategoryFilter
+    }
+
     val playerState: StateFlow<PlayerState> = playerController.state
+    val playbackProgress: StateFlow<PlaybackProgress> = playerController.progress
+    val nerdStats: StateFlow<PlayerNerdStats> = playerController.nerdStats
     val isInPipMode: StateFlow<Boolean> = pipManager.isInPipMode
     val playerAspectRatio: StateFlow<String> = userPreferencesDataStore.playerAspectRatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferencesDataStore.DEFAULT_ASPECT_RATIO)
@@ -89,10 +100,13 @@ class PlayerViewModel @Inject constructor(
     private val _currentPlaybackRequest = MutableStateFlow<PlaybackRequest?>(null)
     val currentPlaybackRequest: StateFlow<PlaybackRequest?> = _currentPlaybackRequest.asStateFlow()
 
-    private val _selectedLiveCategoryId = MutableStateFlow<String?>(null)
-    val selectedLiveCategoryId: StateFlow<String?> = _selectedLiveCategoryId.asStateFlow()
+    private val _liveCategoryFilter = MutableStateFlow<LiveCategoryFilter>(LiveCategoryFilter.Unresolved)
+    val selectedLiveCategoryId: StateFlow<String?> = _liveCategoryFilter
+        .map { (it as? LiveCategoryFilter.Selected)?.categoryId }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var liveCategoryInitialized = false
+    private var nerdStatsVisible = false
 
     val liveCategories: StateFlow<List<Category>> = _currentPlaybackRequest
         .flatMapLatest { req ->
@@ -103,11 +117,14 @@ class PlayerViewModel @Inject constructor(
 
     val liveChannels: StateFlow<List<Channel>> = combine(
         _currentPlaybackRequest,
-        _selectedLiveCategoryId,
-    ) { req, catId -> req to catId }
-        .flatMapLatest { (req, catId) ->
-            if (req == null || req.contentType != MediaType.LIVE) flowOf(emptyList())
-            else catalogRepository.observeChannelsByCategory(req.profileId, catId)
+        _liveCategoryFilter,
+    ) { req, filter -> req to filter }
+        .flatMapLatest { (req, filter) ->
+            if (req == null || req.contentType != MediaType.LIVE || filter !is LiveCategoryFilter.Selected) {
+                flowOf(emptyList())
+            } else {
+                catalogRepository.observeChannelsByCategory(req.profileId, filter.categoryId, limitWhenAll = 500)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -125,27 +142,37 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    val epgClockMs: StateFlow<Long> = clockTickMs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
+
     val currentEpgByChannel: StateFlow<Map<String, EpgProgram>> = combine(
         _currentPlaybackRequest,
         liveChannels,
+        epgTimeOffsetMinutes,
         epgWindowTickMs,
-    ) { req, channels, now -> Triple(req, channels, now) }
-        .flatMapLatest { (req, channels, now) ->
-            val epgIds = channels.mapNotNull { it.epgChannelId?.takeIf(String::isNotBlank) }.distinct()
+    ) { req, channels, offsetMinutes, now -> arrayOf<Any?>(req, channels, offsetMinutes, now) }
+        .flatMapLatest { args ->
+            val req = args[0] as? PlaybackRequest
+            @Suppress("UNCHECKED_CAST")
+            val channels = args[1] as List<Channel>
+            val offsetMinutes = args[2] as Int
+            val now = args[3] as Long
+            val epgIds = channels.map { it.epgChannelId?.takeIf(String::isNotBlank) ?: it.id.toString() }.distinct()
             if (req == null || req.contentType != MediaType.LIVE || epgIds.isEmpty()) {
                 flowOf(emptyMap())
             } else {
+                val adjustedWindowNow = now - offsetMinutes * 60_000L
                 combine(
                     epgRepository.observeProgramsInWindow(
                         profileId = req.profileId,
                         epgChannelIds = epgIds,
-                        fromMs = now - 2 * 3_600_000L,
-                        toMs = now + 4 * 3_600_000L,
+                        fromMs = adjustedWindowNow - 2 * 3_600_000L,
+                        toMs = adjustedWindowNow + 4 * 3_600_000L,
                     ).debounce(200L),
                     epgTimeOffsetMinutes,
                     clockTickMs,
-                ) { programs, offsetMinutes, nowMs ->
-                    val adjustedNow = nowMs - offsetMinutes * 60_000L
+                ) { programs, offsetMin, nowMs ->
+                    val adjustedNow = nowMs - offsetMin * 60_000L
                     programs.groupBy { it.epgChannelId }.mapValues { (_, list) ->
                         list.firstOrNull { it.startTimeMs <= adjustedNow && it.endTimeMs > adjustedNow }
                             ?: list.firstOrNull { it.endTimeMs > adjustedNow }
@@ -159,20 +186,22 @@ class PlayerViewModel @Inject constructor(
 
     val activeChannelEpg: StateFlow<List<EpgProgram>> = combine(
         _currentPlaybackRequest,
-        liveChannels,
+        epgTimeOffsetMinutes,
         epgWindowTickMs,
-    ) { req, channels, now -> Triple(req, channels, now) }
-        .flatMapLatest { (req, channels, now) ->
+    ) { req, offsetMinutes, now -> Triple(req, offsetMinutes, now) }
+        .flatMapLatest { (req, offsetMinutes, now) ->
             if (req == null || req.contentType != MediaType.LIVE) {
                 flowOf(emptyList())
             } else {
-                val epgId = channels.firstOrNull { it.id == req.contentId }?.epgChannelId
-                    ?: return@flatMapLatest flowOf(emptyList())
+                val channel = catalogRepository.getChannelById(req.profileId, req.contentId)
+                val epgId = channel?.epgChannelId?.takeIf { it.isNotBlank() }
+                    ?: req.contentId.toString()
+                val adjustedNow = now - offsetMinutes * 60_000L
                 epgRepository.observeProgramsForChannel(
                     profileId = req.profileId,
                     epgChannelId = epgId,
-                    fromMs = now - 2 * 3_600_000L,
-                    toMs = now + 12 * 3_600_000L,
+                    fromMs = adjustedNow - 2 * 3_600_000L,
+                    toMs = adjustedNow + 12 * 3_600_000L,
                 )
             }
         }
@@ -215,12 +244,13 @@ class PlayerViewModel @Inject constructor(
             liveCategoryInitialized = true
             viewModelScope.launch {
                 val ch = catalogRepository.getChannelById(request.profileId, request.contentId)
-                _selectedLiveCategoryId.value = ch?.categoryId
+                _liveCategoryFilter.value = LiveCategoryFilter.Selected(ch?.categoryId)
             }
         }
         playerController.play(
             streamUrl = request.streamUrl,
             resumePositionMs = request.resumePositionMs,
+            isLive = request.contentType == MediaType.LIVE,
         )
         startProgressLoop()
     }
@@ -239,8 +269,15 @@ class PlayerViewModel @Inject constructor(
         }
         currentRequest = next
         _currentPlaybackRequest.value = next
-        playerController.play(streamUrl = next.streamUrl, resumePositionMs = 0L)
+        playerController.play(streamUrl = next.streamUrl, resumePositionMs = 0L, isLive = true)
         startProgressLoop()
+    }
+
+    fun setNerdStatsVisible(visible: Boolean) {
+        nerdStatsVisible = visible
+        if (visible) {
+            playerController.refreshProgress(includeNerdStats = true)
+        }
     }
 
     fun zapChannel(delta: Int) {
@@ -257,16 +294,16 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun selectLiveCategory(categoryId: String?) {
-        _selectedLiveCategoryId.value = categoryId
+        _liveCategoryFilter.value = LiveCategoryFilter.Selected(categoryId)
     }
 
     fun stepLiveCategory(delta: Int) {
         val categories = liveCategories.value
         if (categories.isEmpty()) return
         val options: List<String?> = listOf(null) + categories.map { it.id }
-        val currentIdx = options.indexOf(_selectedLiveCategoryId.value).takeIf { it >= 0 } ?: 0
+        val currentIdx = options.indexOf(selectedLiveCategoryId.value).takeIf { it >= 0 } ?: 0
         val nextIdx = ((currentIdx + delta) % options.size + options.size) % options.size
-        _selectedLiveCategoryId.value = options[nextIdx]
+        _liveCategoryFilter.value = LiveCategoryFilter.Selected(options[nextIdx])
     }
 
     fun togglePlayPause() = playerController.togglePlayPause()
@@ -293,9 +330,15 @@ class PlayerViewModel @Inject constructor(
     fun saveProgressNow() {
         val req = currentRequest ?: return
         if (req.contentType == MediaType.LIVE) return
-        playerController.refreshProgress()
-        val st = playerController.state.value
-        if (st.currentPositionMs <= 0L) return
+        playerController.refreshProgress(includeNerdStats = false)
+        val progress = playerController.progress.value
+        if (progress.durationMs > 0L && progress.currentPositionMs >= (progress.durationMs * 0.95).toLong()) {
+            persistScope.launch {
+                userLibraryRepository.removeWatchHistoryItem(req.profileId, req.contentType, req.contentId)
+            }
+            return
+        }
+        if (progress.currentPositionMs <= 0L) return
 
         persistScope.launch {
             userLibraryRepository.saveWatchProgress(
@@ -308,8 +351,8 @@ class PlayerViewModel @Inject constructor(
                     subtitle = req.subtitle,
                     artworkUrl = req.artworkUrl,
                     streamUrl = req.streamUrl,
-                    positionMs = st.currentPositionMs,
-                    durationMs = st.durationMs,
+                    positionMs = progress.currentPositionMs,
+                    durationMs = progress.durationMs,
                     updatedAtMs = System.currentTimeMillis(),
                 ),
             )
@@ -322,7 +365,7 @@ class PlayerViewModel @Inject constructor(
             var tick = 0
             while (isActive) {
                 delay(1_000L)
-                playerController.refreshProgress()
+                playerController.refreshProgress(includeNerdStats = nerdStatsVisible)
                 tick++
                 if (tick % 10 == 0) {
                     saveProgressNow()
@@ -368,6 +411,8 @@ class PlayerViewModel @Inject constructor(
         subtitleSearchJob?.cancel()
         subtitleSearchJob = viewModelScope.launch {
             val preferredLang = userPreferencesDataStore.preferredSubtitleLanguage.first()
+            val displayLocale = AppLanguage.fromCode(userPreferencesDataStore.currentAppLanguageCode())
+                .resolveLocale(java.util.Locale.getDefault())
             _onlineSubtitleState.update {
                 it.copy(
                     isSearching = true,
@@ -381,6 +426,7 @@ class PlayerViewModel @Inject constructor(
                 season = if (mediaType == MediaType.SERIES) current.season else null,
                 episode = if (mediaType == MediaType.SERIES) current.episode else null,
                 preferredLanguage = preferredLang,
+                displayLocale = displayLocale,
             ).onSuccess { result ->
                 _onlineSubtitleState.update {
                     it.copy(

@@ -26,10 +26,20 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okio.BufferedSink
 
+enum class SpeedTestPhase {
+    CONNECTING,
+    PING,
+    DOWNLOADING,
+    UPLOADING,
+}
+
 sealed interface SpeedTestState {
     data object Idle : SpeedTestState
     data class Running(
-        val phase: String,
+        val phaseType: SpeedTestPhase,
+        val phaseHost: String,
+        val pingSampleIndex: Int = 0,
+        val pingTotalSamples: Int = 0,
         val progress: Float,
         val pingServerHost: String,
         val pingMs: Long? = null,
@@ -68,7 +78,8 @@ class SpeedTestRunner @Inject constructor(
 
         send(
             SpeedTestState.Running(
-                phase = "Connecting to $pingHost...",
+                phaseType = SpeedTestPhase.CONNECTING,
+                phaseHost = pingHost,
                 progress = 0.05f,
                 pingServerHost = pingHost,
             ),
@@ -77,7 +88,10 @@ class SpeedTestRunner @Inject constructor(
         val pingStats = measurePingStats(pingTarget) { idx, latestPing, currentJitter ->
             send(
                 SpeedTestState.Running(
-                    phase = "Ping $pingHost (${idx + 1}/$PING_SAMPLES)...",
+                    phaseType = SpeedTestPhase.PING,
+                    phaseHost = pingHost,
+                    pingSampleIndex = idx + 1,
+                    pingTotalSamples = PING_SAMPLES,
                     progress = 0.05f + ((idx + 1).toFloat() / PING_SAMPLES) * 0.15f,
                     pingServerHost = pingHost,
                     pingMs = latestPing,
@@ -204,7 +218,8 @@ class SpeedTestRunner @Inject constructor(
                 val fraction = ((nowNs - startNs).toFloat() / (DOWNLOAD_DURATION_MS * 1_000_000f)).coerceIn(0f, 1f)
                 scope.trySend(
                     SpeedTestState.Running(
-                        phase = "Downloading from $CDN_HOST...",
+                        phaseType = SpeedTestPhase.DOWNLOADING,
+                        phaseHost = CDN_HOST,
                         progress = 0.20f + fraction * 0.40f,
                         pingServerHost = pingHost,
                         pingMs = pingStats.avgMs,
@@ -315,7 +330,8 @@ class SpeedTestRunner @Inject constructor(
                 val fraction = ((nowNs - startNs).toFloat() / (UPLOAD_DURATION_MS * 1_000_000f)).coerceIn(0f, 1f)
                 scope.trySend(
                     SpeedTestState.Running(
-                        phase = "Uploading to $CDN_HOST...",
+                        phaseType = SpeedTestPhase.UPLOADING,
+                        phaseHost = CDN_HOST,
                         progress = 0.60f + fraction * 0.40f,
                         pingServerHost = pingHost,
                         pingMs = pingStats.avgMs,

@@ -1,6 +1,7 @@
 package com.iptvmaster.app.di
 
 import com.iptvmaster.app.BuildConfig
+import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import com.iptvmaster.app.core.network.NetworkClientFactory
 import com.iptvmaster.app.core.network.TmdbApiService
 import com.iptvmaster.app.core.network.XtreamApiService
@@ -23,9 +24,12 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient =
+    fun provideOkHttpClient(
+        userPreferencesDataStore: UserPreferencesDataStore,
+    ): OkHttpClient =
         NetworkClientFactory.createOkHttpClient(
             userAgent = "IPTVmaster/${BuildConfig.VERSION_NAME}",
+            timeoutSecondsProvider = userPreferencesDataStore::currentHttpTimeoutSeconds,
         )
 
     @Provides

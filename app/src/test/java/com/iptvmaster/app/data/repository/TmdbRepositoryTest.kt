@@ -71,6 +71,13 @@ class TmdbRepositoryTest {
         )
         assertEquals("Blade Runner 2049", title3)
         assertNull(year3)
+
+        // Hyphenated title like WALL-E must NOT be mangled by provider prefix regex.
+        val (title4, year4) = TmdbRepository.cleanTitleAndExtractYear(
+            "[ITA] WALL-E (2008) 1080p H265 [Sub-ITA]",
+        )
+        assertEquals("WALL-E", title4)
+        assertEquals(2008, year4)
     }
 
     @Test

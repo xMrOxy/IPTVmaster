@@ -3,17 +3,12 @@
 
     <!-- Common & States -->
     <string name="loading_default">Loading…</string>
-    <string name="error_generic">Something went wrong</string>
-    <string name="action_retry">Retry</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
-    <string name="empty_default_title">Nothing here yet</string>
-    <string name="cd_navigate_back">Navigate back</string>
-    <string name="cd_error_icon">Error</string>
     <string name="cd_empty_icon">Empty</string>
 
     <!-- Login -->
@@ -24,8 +19,6 @@
     <string name="login_type_m3u">M3U / M3U8 Playlist</string>
     <string name="login_profile_name_label">Profile name (e.g. Home, TV)</string>
     <string name="login_server_url_label">Server URL (e.g. https://example.com)</string>
-    <string name="login_username_label">Username</string>
-    <string name="login_password_label">Password</string>
     <string name="login_m3u_url_label">M3U / M3U8 Playlist URL</string>
     <string name="login_xmltv_url_label">XMLTV EPG URL (optional)</string>
     <string name="login_sync_in_progress">Connecting and syncing…</string>
@@ -40,12 +33,10 @@
     <string name="home_no_profile_title">No active profile</string>
     <string name="home_no_profile_subtitle">Configure or select an Xtream Codes or M3U profile to get started.</string>
     <string name="home_go_to_login">Go to Login</string>
-    <string name="home_updated_label">Updated: %1$s</string>
     <string name="home_updated_never">Never</string>
     <string name="home_updated_just_now">Just now</string>
     <string name="home_updated_minutes_ago">%1$dm ago</string>
     <string name="home_updated_hours_ago">%1$dh ago</string>
-    <string name="home_updated_days_ago">%1$dd ago</string>
     <string name="home_search">Search</string>
     <string name="home_refresh_catalog">Refresh catalog</string>
     <string name="home_settings">Settings</string>
@@ -56,7 +47,6 @@
     <string name="home_expiration_label">Expires: %1$s</string>
     <string name="home_expiration_unlimited">Unlimited</string>
     <string name="home_profile_label">Profile: %1$s</string>
-    <string name="home_profile_updated_label">Profile: %1$s • Updated: %2$s</string>
     <string name="home_long_press_sync_hint">Hold card 2s to refresh</string>
 
     <!-- Catalog Browser Scaffold -->
@@ -80,17 +70,11 @@
     <string name="live_epg_cd">EPG</string>
     <string name="live_favorite_cd">Favorite</string>
     <string name="live_no_epg_info">Live • No EPG info</string>
-    <string name="live_action_watch">Watch channel</string>
     <string name="live_action_dialog_subtitle">Choose an action for this channel:</string>
     <string name="live_action_add_favorite">Add to favorites</string>
     <string name="live_action_remove_favorite">Remove from favorites</string>
     <string name="live_action_epg">View EPG guide</string>
     <string name="live_epg_sheet_empty">No EPG programs available for this channel.</string>
-    <string name="epg_guide_title">TV Guide (EPG)</string>
-    <string name="epg_syncing">Updating…</string>
-    <string name="epg_sync_xmltv">Update XMLTV</string>
-    <string name="epg_empty_subtitle">Sync a playlist to view the TV guide.</string>
-    <string name="epg_no_data">No EPG data • Press Update XMLTV or select the channel</string>
 
     <!-- Movies (VOD) -->
     <string name="vod_title">Movies (VOD)</string>
@@ -106,11 +90,7 @@
     <string name="vod_detail_not_found_title">Movie not found</string>
     <string name="vod_detail_not_found_subtitle">Unable to load details.</string>
     <string name="vod_detail_genre">Genre: %1$s</string>
-    <string name="vod_detail_year">Year: %1$s</string>
-    <string name="vod_detail_duration">Duration: %1$s</string>
     <string name="vod_detail_rating">Rating: %1$s</string>
-    <string name="vod_detail_director">Director: %1$s</string>
-    <string name="vod_detail_plot">Plot</string>
     <string name="vod_detail_cast">Cast</string>
     <string name="vod_detail_trailer">Trailer</string>
     <string name="vod_detail_cast_count">%1$d main cast</string>
@@ -154,21 +134,18 @@
     <string name="settings_speedtest_action">Run test</string>
     <string name="settings_sync_title">Update catalog</string>
     <string name="settings_sync_subtitle">Sync Live channels, Movies, TV Series and EPG guide.</string>
-    <string name="settings_sync_error_subtitle">Last attempt failed. Press to retry.</string>
     <string name="settings_sync_action">Sync now</string>
     <string name="settings_sync_action_running">In progress…</string>
     <string name="settings_auto_sync_title">Auto-refresh catalog on startup</string>
-    <string name="settings_auto_sync_subtitle">Automatically sync Live TV, Movies and Series when opening the app (off by default)</string>
+    <string name="settings_auto_sync_subtitle">Automatically sync Live TV, Movies, Series and EPG guide when opening the app (off by default)</string>
     <string name="settings_credits_title">Credits</string>
     <string name="settings_credits_subtitle">Third-party attributions and licenses.</string>
     <string name="settings_credits_tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="settings_profile_title">Switch profile</string>
     <string name="settings_profile_none">No profile</string>
     <string name="settings_profile_subtitle">Active profile: %1$s. Manage or add IPTV lists.</string>
-    <string name="settings_profile_action">Manage profiles</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_subtitle">Current language: %1$s</string>
-    <string name="settings_language_action">Change language</string>
     <string name="settings_language_dialog_title">Select language</string>
     <string name="settings_language_system">System (%1$s)</string>
 
@@ -237,6 +214,11 @@
     <string name="settings_epg_offset_subtitle">Shift TV guide times if provider XMLTV has a wrong timezone.</string>
     <string name="settings_epg_offset_zero">0 min (No offset)</string>
     <string name="settings_epg_offset_value">%1$+d min</string>
+    <string name="settings_epg_refresh_title">Automatic EPG refresh</string>
+    <string name="settings_epg_refresh_subtitle">Choose how often Live TV automatically updates the XMLTV guide.</string>
+    <string name="settings_epg_refresh_always">Always (on every open)</string>
+    <string name="settings_epg_refresh_hours">Every %1$dh</string>
+    <string name="settings_epg_refresh_never">Never (manual only)</string>
     <string name="settings_clear_cache_title">Clear image cache</string>
     <string name="settings_clear_cache_subtitle">Free disk &amp; memory space used by posters and channel logos.</string>
     <string name="settings_clear_cache_done">Image cache cleared.</string>
@@ -248,15 +230,29 @@
     <string name="settings_reset_prefs_done">Preferences restored to defaults.</string>
     <string name="settings_diagnostics_title">App info &amp; Diagnostics</string>
     <string name="settings_diagnostics_value">v%1$s • %2$d Live, %3$d Movies, %4$d Series</string>
-    <string name="settings_confirm_title">Confirm action</string>
     <string name="settings_confirm_action">Confirm</string>
 
+    <!-- Sync Stages -->
+    <string name="sync_stage_categories">Fetching categories…</string>
+    <string name="sync_stage_live_categories">Fetching Live TV categories…</string>
+    <string name="sync_stage_vod_categories">Fetching Movie categories…</string>
+    <string name="sync_stage_series_categories">Fetching Series categories…</string>
+    <string name="sync_stage_live">Syncing Live TV channels…</string>
+    <string name="sync_stage_vod">Syncing Movies (VOD)…</string>
+    <string name="sync_stage_series">Syncing TV Series…</string>
+    <string name="sync_stage_m3u_downloading">Downloading M3U playlist…</string>
+    <string name="sync_stage_m3u_parsed">Parsed %1$d items…</string>
+
     <!-- Speedtest -->
-    <string name="speedtest_title">SPEEDTEST</string>
     <string name="speedtest_idle_hint">Press GO to start</string>
     <string name="speedtest_error">Error: %1$s</string>
     <string name="speedtest_go">GO</string>
     <string name="speedtest_repeat">RETRY</string>
+    <string name="speedtest_loss">Loss</string>
+    <string name="speedtest_phase_connecting">Connecting to %1$s…</string>
+    <string name="speedtest_phase_ping">Ping %1$s (%2$d/%3$d)…</string>
+    <string name="speedtest_phase_downloading">Downloading from %1$s…</string>
+    <string name="speedtest_phase_uploading">Uploading to %1$s…</string>
     <string name="speedtest_peak_dl">Peak DL</string>
     <string name="speedtest_data_dl_ul">Data DL/UL</string>
     <string name="speedtest_quality_4k">Great for 4K UHD</string>
@@ -268,7 +264,6 @@
     <string name="player_error_title">Playback error</string>
     <string name="player_go_back">Go back</string>
     <string name="player_pip_cd">Picture in Picture</string>
-    <string name="player_audio_cd">Audio Tracks</string>
     <string name="player_subtitles_cd">Subtitles</string>
     <string name="player_return_live">Return to Live</string>
     <string name="player_audio_dialog_title">Audio &amp; Boost</string>
@@ -278,7 +273,6 @@
     <string name="player_audio_track_default">Default track active.</string>
     <string name="player_subtitles_dialog_title">Select subtitles</string>
     <string name="player_subtitles_off">Off</string>
-    <string name="player_aspect_ratio_cd">Aspect Ratio</string>
     <string name="player_aspect_ratio_dialog_title">Aspect Ratio</string>
     <string name="player_default_suffix">(Default)</string>
     <string name="player_settings_cd">Player settings</string>
@@ -287,7 +281,18 @@
     <string name="player_video_quality_auto">Auto</string>
     <string name="player_info_title">Info (Stats for Nerds)</string>
     <string name="player_info_subtitle">Resolution, codec, bitrate, buffer &amp; network</string>
+    <string name="player_info_resolution">Resolution</string>
+    <string name="player_info_fps">FPS</string>
+    <string name="player_info_video_codec">Video Codec</string>
+    <string name="player_info_video_bitrate">Video Bitrate</string>
+    <string name="player_info_dropped_frames">Dropped Frames</string>
+    <string name="player_info_audio_codec">Audio Codec</string>
+    <string name="player_info_audio_format">Audio Format</string>
     <string name="player_info_subtitles_label">Subtitle Tracks</string>
+    <string name="player_info_buffer_ahead">Buffer Ahead</string>
+    <string name="player_info_buffer_preset">Buffer Preset</string>
+    <string name="player_info_stream_host">Stream Host</string>
+    <string name="player_info_user_agent">User-Agent</string>
     <string name="player_subtitles_search_online">Search subtitles online</string>
     <string name="player_subtitles_online_title">Online subtitles</string>
     <string name="player_subtitles_query_label">Title or IMDb ID (tt...)</string>
@@ -312,7 +317,6 @@
     <string name="settings_check_updates_uptodate">Up to date</string>
     <string name="settings_check_updates_available">v%1$s available</string>
     <string name="update_available_title">Update available (v%1$s)</string>
-    <string name="update_version_comparison">Installed: v%1$s  →  New: v%2$s</string>
     <string name="update_notes_empty">Bug fixes and performance improvements.</string>
     <string name="update_action_now">Update now</string>
     <string name="update_action_later">Later</string>

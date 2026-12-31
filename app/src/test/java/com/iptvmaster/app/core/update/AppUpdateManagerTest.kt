@@ -125,6 +125,9 @@ class AppUpdateManagerTest {
         val staleApk = File(updatesDir, "IPTVmaster-1.3.0.apk").apply { writeBytes(byteArrayOf(1, 2, 3)) }
 
         val fakeApkBytes = "PK\u0003\u0004fake-apk-payload".toByteArray()
+        val expectedSha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(fakeApkBytes)
+            .joinToString("") { "%02x".format(it) }
         server.enqueue(MockResponse().setBody(okio.Buffer().write(fakeApkBytes)))
 
         val manager = AppUpdateManager(
@@ -135,6 +138,8 @@ class AppUpdateManagerTest {
             dispatchers = testDispatchers,
             latestReleaseUrl = server.url("/releases/latest").toString(),
             currentVersionName = "1.3.4",
+            validateDownloadUrl = { true },
+            verifyApkSignature = { true },
         )
 
         val info = AppUpdateInfo(
@@ -142,6 +147,7 @@ class AppUpdateManagerTest {
             releaseNotes = "Notes",
             apkDownloadUrl = server.url("/download/IPTVmaster.apk").toString(),
             apkSizeBytes = fakeApkBytes.size.toLong(),
+            apkSha256 = expectedSha,
         )
         manager.downloadUpdate(info)
 
@@ -152,5 +158,59 @@ class AppUpdateManagerTest {
 
         manager.clearDownloadedApks()
         assertFalse(ready.apkFile.exists())
+    }
+
+    @Test
+    fun `isTrustedDownloadUrl enforces HTTPS and GitHub domains`() {
+        assertTrue(AppUpdateManager.isTrustedDownloadUrl("https://github.com/xMrOxy/IPTVmaster/releases/download/v1.7.2/IPTVmaster.apk"))
+        assertTrue(AppUpdateManager.isTrustedDownloadUrl("https://objects.githubusercontent.com/some/asset.apk"))
+        assertFalse(AppUpdateManager.isTrustedDownloadUrl("http://github.com/xMrOxy/IPTVmaster/releases/download/v1.7.2/IPTVmaster.apk"))
+        assertFalse(AppUpdateManager.isTrustedDownloadUrl("https://evil-github.com/IPTVmaster.apk"))
+        assertFalse(AppUpdateManager.isTrustedDownloadUrl("https://github.com.evil.example/IPTVmaster.apk"))
+    }
+
+    @Test
+    fun `downloadUpdate rejects untrusted URL and checksum mismatch and deletes bad APK`() = runTest {
+        val strictManager = AppUpdateManager(
+            context = context,
+            okHttpClient = NetworkClientFactory.createOkHttpClient(),
+            json = NetworkClientFactory.createJson(),
+            preferences = prefs,
+            dispatchers = testDispatchers,
+            latestReleaseUrl = server.url("/releases/latest").toString(),
+            currentVersionName = "1.3.4",
+        )
+        strictManager.downloadUpdate(
+            AppUpdateInfo(
+                versionName = "1.4.0",
+                releaseNotes = "",
+                apkDownloadUrl = "http://evil.example/fake.apk",
+            ),
+        )
+        assertTrue(strictManager.state.value is AppUpdateState.Error)
+
+        val fakeApkBytes = "corrupt-payload".toByteArray()
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(fakeApkBytes)))
+        val hookedManager = AppUpdateManager(
+            context = context,
+            okHttpClient = NetworkClientFactory.createOkHttpClient(),
+            json = NetworkClientFactory.createJson(),
+            preferences = prefs,
+            dispatchers = testDispatchers,
+            latestReleaseUrl = server.url("/releases/latest").toString(),
+            currentVersionName = "1.3.4",
+            validateDownloadUrl = { true },
+            verifyApkSignature = { true },
+        )
+        hookedManager.downloadUpdate(
+            AppUpdateInfo(
+                versionName = "1.4.0",
+                releaseNotes = "",
+                apkDownloadUrl = server.url("/download/bad.apk").toString(),
+                apkSha256 = "0".repeat(64),
+            ),
+        )
+        assertTrue(hookedManager.state.value is AppUpdateState.Error)
+        assertTrue(File(context.cacheDir, "updates").listFiles().orEmpty().isEmpty())
     }
 }

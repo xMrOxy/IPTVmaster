@@ -48,13 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iptvmaster.app.R
-import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.Category
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val CatalogBg = Color(0xFF0A0F1A)
 private val SidebarBg = Color(0xFF101722)
@@ -76,7 +72,6 @@ fun CatalogBrowserScaffold(
 ) {
     val isTv = LocalIsTv.current
     val isTablet = LocalIsTablet.current
-    val appLocale = LocalAppLocale.current
     val config = LocalConfiguration.current
     val isWide = isTv || config.screenWidthDp >= 500 || config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val sidebarWidth = when {
@@ -90,8 +85,6 @@ fun CatalogBrowserScaffold(
         isContinueWatchingSelected -> stringResource(R.string.catalog_selected_continue)
         else -> categories.firstOrNull { it.id == selectedCategoryId }?.name ?: stringResource(R.string.catalog_selected_all)
     }
-    val timeLabel = remember(appLocale) { SimpleDateFormat("HH:mm", appLocale).format(Date()) }
-    val dateLabel = remember(appLocale) { SimpleDateFormat("EEEE, dd MMM yyyy", appLocale).format(Date()) }
 
     Column(
         modifier = Modifier
@@ -119,18 +112,7 @@ fun CatalogBrowserScaffold(
                     )
                 }
                 if (isWide) {
-                    Column {
-                        Text(
-                            text = timeLabel,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                        )
-                        Text(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.7f),
-                        )
-                    }
+                    HeaderClockStack()
                 } else {
                     Text(
                         text = sectionTitle,

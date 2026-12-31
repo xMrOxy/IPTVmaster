@@ -63,6 +63,14 @@ class UserPreferencesDataStoreTest {
             assertEquals(true, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+        prefs.epgRefreshIntervalHours.test {
+            assertEquals(UserPreferencesDataStore.DEFAULT_EPG_REFRESH_INTERVAL_HOURS, awaitItem())
+            prefs.setEpgRefreshIntervalHours(UserPreferencesDataStore.EPG_REFRESH_NEVER)
+            assertEquals(UserPreferencesDataStore.EPG_REFRESH_NEVER, awaitItem())
+            prefs.setEpgRefreshIntervalHours(999)
+            assertEquals(UserPreferencesDataStore.DEFAULT_EPG_REFRESH_INTERVAL_HOURS, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

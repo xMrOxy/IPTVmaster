@@ -89,9 +89,9 @@ import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTablet
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.domain.model.MediaType
-import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.ui.components.EmptyState
+import com.iptvmaster.app.ui.components.HeaderClockText
 import com.iptvmaster.app.ui.theme.LocalSpacing
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -113,12 +113,8 @@ fun HomeScreen(
     onOpenLiveTv: () -> Unit,
     onOpenVod: () -> Unit,
     onOpenSeries: () -> Unit,
-    onOpenEpg: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenVodDetail: (Long) -> Unit = {},
-    onOpenSeriesDetail: (Long) -> Unit = {},
-    onPlay: (PlaybackRequest) -> Unit,
     onSwitchProfile: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -154,9 +150,6 @@ fun HomeScreen(
         appLocale,
     )
     val expirationLabel = formatExpiration(currentProfile.expDateEpochSec, appLocale)
-    val clockLabel = remember(appLocale) {
-        SimpleDateFormat("HH:mm  •  dd MMM yyyy", appLocale).format(Date())
-    }
 
     Column(
         modifier = Modifier
@@ -192,13 +185,7 @@ fun HomeScreen(
                 )
                 if (isWide) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "$clockLabel  •  ${stringResource(R.string.home_long_press_sync_hint)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.68f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    HeaderClockText(suffix = stringResource(R.string.home_long_press_sync_hint))
                 }
             }
 

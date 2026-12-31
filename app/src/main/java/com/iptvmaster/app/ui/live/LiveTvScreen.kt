@@ -150,9 +150,11 @@ fun LiveTvScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     gridItems(favoriteChannels, key = { it.id }) { channel ->
+                        val epgKey = channel.epgChannelId?.takeIf { it.isNotBlank() } ?: channel.id.toString()
                         ChannelGridCard(
                             channel = channel,
-                            currentProg = channel.epgChannelId?.let { currentPrograms[it] },
+                            currentProg = currentPrograms[epgKey],
+                            epgOffsetMinutes = epgOffsetMinutes,
                             isFavorite = channel.id in favoriteIds,
                             isTv = isTv,
                             onPlay = onPlay,
@@ -185,9 +187,11 @@ fun LiveTvScreen(
                     key = { idx -> channels.peek(idx)?.id ?: idx },
                 ) { idx ->
                     val channel = channels[idx] ?: return@items
+                    val epgKey = channel.epgChannelId?.takeIf { it.isNotBlank() } ?: channel.id.toString()
                     ChannelGridCard(
                         channel = channel,
-                        currentProg = channel.epgChannelId?.let { currentPrograms[it] },
+                        currentProg = currentPrograms[epgKey],
+                        epgOffsetMinutes = epgOffsetMinutes,
                         isFavorite = channel.id in favoriteIds,
                         isTv = isTv,
                         onPlay = onPlay,
@@ -343,6 +347,7 @@ fun LiveTvScreen(
 private fun ChannelGridCard(
     channel: Channel,
     currentProg: com.iptvmaster.app.domain.model.EpgProgram?,
+    epgOffsetMinutes: Int,
     isFavorite: Boolean,
     isTv: Boolean,
     onPlay: (PlaybackRequest) -> Unit,
@@ -415,8 +420,8 @@ private fun ChannelGridCard(
                     }
                 }
             }
-            val nowMs = System.currentTimeMillis()
-            val progProgress = currentProg?.progressFraction(nowMs) ?: 0f
+            val adjustedNowMs = System.currentTimeMillis() - epgOffsetMinutes * 60_000L
+            val progProgress = currentProg?.progressFraction(adjustedNowMs) ?: 0f
             if (progProgress > 0f) {
                 LinearProgressIndicator(
                     progress = { progProgress },

@@ -10,11 +10,15 @@ Adaptive single-APK IPTV player for **Android Mobile, Tablet, Android TV, Google
 
 - **Zero External Servers:** IPTVmaster has **no backend server**, no analytics, no telemetry, and no tracking.
 - **100% Local Credentials:** Your Xtream Codes credentials and M3U/XMLTV URLs are stored **exclusively locally** on your device.
-- **Direct Connections Only:** The app only connects directly to the IPTV server/playlist you configure (and to public speedtest endpoints only when you manually run the built-in Speedtest).
+- **Direct Connections Only:** The app connects directly to the IPTV server/playlist you configure. Additionally, it queries:
+  - **TMDB API** when opening movie details (to enrich missing metadata, cast, and trailers when configured with a TMDB key);
+  - **GitHub Releases** only when you manually check for updates or enable the opt-in startup update check (disabled by default);
+  - **Cinemeta / OpenSubtitles** only when you manually search for online subtitles in the player;
+  - **Public Speedtest endpoints** only when you manually run the built-in Speedtest.
 
 > **Disclaimer:** IPTVmaster is strictly a media player application. It does **not** provide, host, or include any IPTV channels, playlists, or media content. Users must supply their own legal playlists or Xtream credentials.
 
-> **Language Notice:** IPTVmaster is an Italian project — the app UI is currently in **Italian**. Multi-language support (English and more) is planned and coming soon.
+> **Language Notice:** IPTVmaster supports **English** and **Italian** (follows system language by default, switchable in Settings).
 
 ## Platform Support
 
@@ -79,9 +83,9 @@ Adaptive single-APK IPTV player for **Android Mobile, Tablet, Android TV, Google
    ```bash
    ./gradlew assembleDebug --no-daemon
    ```
-4. Run unit tests + deterministic 4-tier E2E JVM suite:
+4. Run unit and Robolectric JVM tests:
    ```bash
-   ./gradlew testDebugUnitTest -Pe2eTests=true --no-daemon
+   ./gradlew testDebugUnitTest --no-daemon
    ```
 
 ## Release Signing (Optional)

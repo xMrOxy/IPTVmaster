@@ -30,6 +30,7 @@ class LoginAndSyncXtreamUseCase @Inject constructor(
         username: String,
         password: String,
     ): AppResult<Profile> {
+        val previousActiveProfileId = profileRepository.getActiveProfile()?.id
         val loginResult = profileRepository.loginXtream(
             profileName = profileName,
             serverUrl = serverUrl,
@@ -39,6 +40,9 @@ class LoginAndSyncXtreamUseCase @Inject constructor(
         if (loginResult is AppResult.Success) {
             val syncResult = catalogRepository.syncProfile(loginResult.data.id)
             if (syncResult is AppResult.Error) {
+                if (previousActiveProfileId != null) {
+                    profileRepository.setActiveProfile(previousActiveProfileId)
+                }
                 profileRepository.deleteProfile(loginResult.data.id)
                 return syncResult
             }
@@ -56,6 +60,7 @@ class SaveAndSyncM3uUseCase @Inject constructor(
         m3uUrl: String,
         xmltvUrl: String = "",
     ): AppResult<Profile> {
+        val previousActiveProfileId = profileRepository.getActiveProfile()?.id
         val saveResult = profileRepository.saveM3uProfile(
             profileName = profileName,
             m3uUrl = m3uUrl,
@@ -64,6 +69,9 @@ class SaveAndSyncM3uUseCase @Inject constructor(
         if (saveResult is AppResult.Success) {
             val syncResult = catalogRepository.syncProfile(saveResult.data.id)
             if (syncResult is AppResult.Error) {
+                if (previousActiveProfileId != null) {
+                    profileRepository.setActiveProfile(previousActiveProfileId)
+                }
                 profileRepository.deleteProfile(saveResult.data.id)
                 return syncResult
             }

@@ -54,6 +54,9 @@ interface ProfileDao {
     @Query("UPDATE profiles SET lastSyncAtMs = :ts, lastSeriesSyncAtMs = :ts WHERE id = :profileId")
     suspend fun updateLastSeriesSync(profileId: Long, ts: Long)
 
+    @Query("UPDATE profiles SET lastEpgSyncAtMs = :ts WHERE id = :profileId")
+    suspend fun updateLastEpgSync(profileId: Long, ts: Long)
+
     @Query("DELETE FROM profiles WHERE id = :profileId")
     suspend fun deleteById(profileId: Long)
 }

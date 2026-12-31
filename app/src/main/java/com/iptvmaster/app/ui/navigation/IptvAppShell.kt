@@ -1,5 +1,7 @@
 package com.iptvmaster.app.ui.navigation
 
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -48,22 +50,25 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.iptvmaster.app.MainActivity
 import com.iptvmaster.app.core.common.AppLanguage
 import com.iptvmaster.app.core.common.LocalAppLocale
 import com.iptvmaster.app.core.common.LocalIsTv
 import com.iptvmaster.app.core.common.systemDefaultLocale
 import com.iptvmaster.app.core.common.withAppLocale
+import com.iptvmaster.app.core.common.AppResult
 import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
+import com.iptvmaster.app.core.player.OnlineSubtitleService
 import com.iptvmaster.app.core.update.AppUpdateInfo
 import com.iptvmaster.app.core.update.AppUpdateManager
 import com.iptvmaster.app.core.update.AppUpdateState
 import com.iptvmaster.app.domain.model.PlaybackRequest
 import com.iptvmaster.app.domain.model.SyncState
 import com.iptvmaster.app.domain.repository.CatalogRepository
+import com.iptvmaster.app.domain.repository.EpgRepository
 import com.iptvmaster.app.domain.repository.ProfileRepository
 import com.iptvmaster.app.ui.components.AppUpdateDialog
 import com.iptvmaster.app.ui.home.HomeScreen
-import com.iptvmaster.app.ui.live.EpgGuideScreen
 import com.iptvmaster.app.ui.live.LiveTvScreen
 import com.iptvmaster.app.ui.login.LoginScreen
 import com.iptvmaster.app.ui.player.PlayerScreen
@@ -92,6 +97,8 @@ import kotlinx.coroutines.launch
 class AppShellViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val catalogRepository: CatalogRepository,
+    private val epgRepository: EpgRepository,
+    private val onlineSubtitleService: OnlineSubtitleService,
     private val userPreferencesDataStore: UserPreferencesDataStore,
     private val appUpdateManager: AppUpdateManager,
 ) : ViewModel() {
@@ -112,6 +119,7 @@ class AppShellViewModel @Inject constructor(
         startupUpdateChecked = true
         viewModelScope.launch {
             appUpdateManager.clearDownloadedApks()
+            onlineSubtitleService.clearCachedSubtitles()
             if (userPreferencesDataStore.autoUpdateCheckEnabled.first()) {
                 appUpdateManager.checkForUpdates(manual = false)
             }
@@ -120,7 +128,10 @@ class AppShellViewModel @Inject constructor(
             if (!userPreferencesDataStore.autoSyncOnStartup.first()) return@launch
             val profile = profileRepository.observeActiveProfile().first() ?: return@launch
             if (catalogRepository.syncState.first() is SyncState.InProgress) return@launch
-            catalogRepository.syncProfile(profile.id)
+            val result = catalogRepository.syncProfile(profile.id)
+            if (result is AppResult.Success) {
+                epgRepository.syncXmltv(profile.id)
+            }
         }
     }
 
@@ -149,6 +160,7 @@ fun IptvAppShell(
     val systemLocale = remember(baseContext) { baseContext.systemDefaultLocale() }
     val targetLocale = remember(appLanguage, systemLocale) { appLanguage.resolveLocale(systemLocale) }
     val (localizedContext, localizedConfig) = remember(baseContext, baseConfig, targetLocale) {
+        baseContext.findMainActivity()?.applyAppLocale(targetLocale, baseConfig)
         baseContext.withAppLocale(targetLocale, baseConfig)
     }
 
@@ -208,6 +220,12 @@ fun IptvAppShell(
         }
         }
     }
+}
+
+private tailrec fun Context.findMainActivity(): MainActivity? = when (this) {
+    is MainActivity -> this
+    is ContextWrapper -> baseContext.findMainActivity()
+    else -> null
 }
 
 @Composable
@@ -282,7 +300,8 @@ private fun IptvNavHost(
                 onBack = { navController.popBackStack() },
                 onNavigateHome = {
                     navController.navigate(Route.Home.route) {
-                        popUpTo(Route.Login.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 },
             )
@@ -292,12 +311,8 @@ private fun IptvNavHost(
                 onOpenLiveTv = { navController.navigate(Route.LiveTv.route) },
                 onOpenVod = { navController.navigate(Route.Vod.route) },
                 onOpenSeries = { navController.navigate(Route.Series.route) },
-                onOpenEpg = { navController.navigate(Route.Epg.route) },
                 onOpenSearch = { navController.navigate(Route.Search.route) },
                 onOpenSettings = { navController.navigate(Route.Settings.route) },
-                onOpenVodDetail = { vodId -> navController.navigate(Route.VodDetail.create(vodId)) },
-                onOpenSeriesDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
-                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
                 onSwitchProfile = { navController.navigate(Route.Login.route) },
             )
         }
@@ -322,12 +337,6 @@ private fun IptvNavHost(
                 onOpenSearch = { navController.navigate(Route.Search.route) },
                 onPlay = { req -> navController.navigate(Route.Player.create(req)) },
                 onOpenDetail = { seriesId -> navController.navigate(Route.SeriesDetail.create(seriesId)) },
-            )
-        }
-        composable(Route.Epg.route) {
-            EpgGuideScreen(
-                onBack = { navController.popBackStack() },
-                onPlay = { req -> navController.navigate(Route.Player.create(req)) },
             )
         }
         composable(Route.Search.route) {

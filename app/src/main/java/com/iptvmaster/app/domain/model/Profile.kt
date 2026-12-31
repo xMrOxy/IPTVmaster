@@ -16,5 +16,6 @@ data class Profile(
     val lastLiveSyncAtMs: Long = 0L,
     val lastVodSyncAtMs: Long = 0L,
     val lastSeriesSyncAtMs: Long = 0L,
+    val lastEpgSyncAtMs: Long = 0L,
     val createdAtMs: Long = 0L,
 )

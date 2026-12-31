@@ -56,8 +56,7 @@ class VodViewModel @Inject constructor(
     val continueWatchingVods: StateFlow<List<WatchHistoryItem>> = activeProfile
         .flatMapLatest { profile ->
             if (profile == null) flowOf(emptyList())
-            else userLibraryRepository.observeContinueWatching(profile.id, limit = 50)
-                .map { list -> list.filter { it.contentType == MediaType.VOD } }
+            else userLibraryRepository.observeContinueWatchingByType(profile.id, MediaType.VOD, limit = 50)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -67,7 +66,7 @@ class VodViewModel @Inject constructor(
     private val _detailTmdb = MutableStateFlow<TmdbMovieEnrichment?>(null)
     val detailTmdb: StateFlow<TmdbMovieEnrichment?> = _detailTmdb.asStateFlow()
 
-    private val _isLoadingDetail = MutableStateFlow(false)
+    private val _isLoadingDetail = MutableStateFlow(true)
     val isLoadingDetail: StateFlow<Boolean> = _isLoadingDetail.asStateFlow()
 
     val categories: StateFlow<List<Category>> = activeProfile
@@ -129,20 +128,23 @@ class VodViewModel @Inject constructor(
     fun loadDetail(vodId: Long, locale: Locale = Locale.getDefault()) {
         loadDetailJob?.cancel()
         loadDetailJob = viewModelScope.launch {
-            val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
             if (_detailItem.value?.id != vodId) {
                 _detailTmdb.value = null
             }
             _isLoadingDetail.value = true
             var loadedVod: VodItem? = null
-            when (val res = catalogRepository.getVodDetail(profileId, vodId)) {
-                is AppResult.Success -> {
-                    loadedVod = res.data
-                    _detailItem.value = res.data
+            try {
+                val profileId = activeProfile.value?.id ?: profileRepository.getActiveProfile()?.id ?: return@launch
+                when (val res = catalogRepository.getVodDetail(profileId, vodId)) {
+                    is AppResult.Success -> {
+                        loadedVod = res.data
+                        _detailItem.value = res.data
+                    }
+                    is AppResult.Error -> Unit
                 }
-                is AppResult.Error -> Unit
+            } finally {
+                _isLoadingDetail.value = false
             }
-            _isLoadingDetail.value = false
 
             val vod = loadedVod ?: return@launch
             val enrichment = tmdbRepository.enrichMovie(vod, locale)

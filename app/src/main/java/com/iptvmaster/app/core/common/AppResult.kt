@@ -35,3 +35,12 @@ suspend inline fun <T> runCatchingAppResult(crossinline block: suspend () -> T):
     } catch (t: Throwable) {
         AppResult.Error(message = t.message ?: t.javaClass.simpleName, cause = t)
     }
+
+inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }

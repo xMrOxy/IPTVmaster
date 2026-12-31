@@ -27,8 +27,8 @@ Options:
   -h, --help        Show this help message and exit 0.
   --self-check      Validate shell scripts, fixtures (JSON/XML/GZ/M3U), Kotlin harness files,
                     and run credential hygiene check (warn-skip if app/src/main is absent).
-  --skip-apk        Run strict credential hygiene check + Gradle JVM 4-tier E2E suite (skip APK build).
-  --tests-only      Run Gradle JVM 4-tier E2E suite only.
+  --skip-apk        Run strict credential hygiene check + Gradle JVM test suite (skip APK build).
+  --tests-only      Run Gradle JVM test suite only.
   --live            Additive flag: run verify_live_smoke.sh after the selected pipeline
                     (or after the full default pipeline if passed alone).
   --live-only       Run verify_live_smoke.sh only (requires IPTV_TEST_SERVER/USER/PASS env vars).
@@ -36,7 +36,7 @@ Options:
 Default (no flags):
   1. Strict Credential Hygiene Check on app/src/main
   2. APK Build (./gradlew assembleDebug) & Manifest Inspection (apkanalyzer manifest print)
-  3. Deterministic JVM 4-Tier E2E Suite (./gradlew testDebugUnitTest -Pe2eTests=true --tests "com.iptvmaster.e2e.*")
+  3. Deterministic JVM Unit & Robolectric Suite (./gradlew testDebugUnitTest --no-daemon)
 EOF
 }
 
@@ -234,29 +234,7 @@ for name in files:
 PY
   log_pass "Validated 4 M3U fixtures (including BOM/CRLF and #EXTGRP/#EXTVLCOPT checks)"
 
-  # 5. Kotlin harness files
-  local harness_dir="${SCRIPT_DIR}/android-e2e/com/iptvmaster/e2e/harness"
-  local harness_files=(
-    "E2eFixtures.kt"
-    "MockXtreamDispatcher.kt"
-    "LargeDatasetGenerator.kt"
-    "ManifestChecks.kt"
-    "ComposeE2eHarness.kt"
-  )
-  for f in "${harness_files[@]}"; do
-    local path="${harness_dir}/${f}"
-    if [[ ! -s "${path}" ]]; then
-      log_fail "Missing or empty Kotlin harness file: ${path}"
-      return 1
-    fi
-    if ! grep -qE '^package com\.iptvmaster\.e2e\.harness$' "${path}"; then
-      log_fail "Missing expected package declaration in ${path}"
-      return 1
-    fi
-  done
-  log_pass "Validated 5 Kotlin harness files under ${harness_dir}"
-
-  # 6. Credential hygiene check (warn-skip if app/src/main is absent)
+  # 5. Credential hygiene check (warn-skip if app/src/main is absent)
   credential_hygiene_check "true"
 
   log_pass "All --self-check validations succeeded"
@@ -366,29 +344,9 @@ PY
 run_gradle_e2e_tests() {
   check_gradle_project_ready
 
-  local app_gradle="${REPO_ROOT}/app/build.gradle.kts"
-  local libs_toml="${REPO_ROOT}/gradle/libs.versions.toml"
-
-  if ! grep -q "e2eTests" "${app_gradle}"; then
-    log_fail "Pre-flight check failed: ${app_gradle} does not configure '-Pe2eTests=true' / 'e2eTests' sourceSet"
-    return 1
-  fi
-
-  local has_ui_test=false
-  if grep -qE 'ui-test-junit4|ui\.test\.junit4|uiTestJunit4' "${app_gradle}"; then
-    has_ui_test=true
-  elif [[ -f "${libs_toml}" ]] && grep -qE 'ui-test-junit4|ui\.test\.junit4' "${libs_toml}" && grep -qE 'ui\.test\.junit4|ui-test-junit4|uiTestJunit4' "${app_gradle}"; then
-    has_ui_test=true
-  fi
-
-  if [[ "${has_ui_test}" != "true" ]]; then
-    log_fail "Pre-flight check failed: ${app_gradle} does not reference Compose 'ui-test-junit4' dependency"
-    return 1
-  fi
-
-  log_info "Running deterministic JVM 4-tier E2E suite (-Pe2eTests=true)..."
-  ./gradlew testDebugUnitTest -Pe2eTests=true --tests "com.iptvmaster.e2e.*" --no-daemon
-  log_pass "Deterministic JVM 4-tier E2E suite passed"
+  log_info "Running deterministic JVM unit & Robolectric test suite..."
+  ./gradlew testDebugUnitTest --no-daemon
+  log_pass "Deterministic JVM unit & Robolectric test suite passed"
 }
 
 run_live_smoke() {

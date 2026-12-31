@@ -2,6 +2,8 @@ package com.iptvmaster.app.core.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.iptvmaster.app.BuildConfig
 import com.iptvmaster.app.core.common.DispatcherProvider
@@ -9,9 +11,12 @@ import com.iptvmaster.app.core.datastore.UserPreferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -28,6 +34,7 @@ data class AppUpdateInfo(
     val releaseNotes: String,
     val apkDownloadUrl: String,
     val apkSizeBytes: Long = 0L,
+    val apkSha256: String? = null,
 )
 
 sealed interface AppUpdateState {
@@ -54,6 +61,7 @@ private data class GitHubAssetDto(
     val name: String = "",
     val size: Long = 0L,
     @SerialName("browser_download_url") val browserDownloadUrl: String = "",
+    val digest: String? = null,
 )
 
 @Singleton
@@ -65,6 +73,8 @@ class AppUpdateManager(
     private val dispatchers: DispatcherProvider,
     private val latestReleaseUrl: String,
     private val currentVersionName: String,
+    private val validateDownloadUrl: (String) -> Boolean = ::isTrustedDownloadUrl,
+    private val verifyApkSignature: (File) -> Boolean = { apkFile -> verifySameSigningCert(context, apkFile) },
 ) {
     @Inject
     constructor(
@@ -109,6 +119,9 @@ class AppUpdateManager(
 
             _state.value = AppUpdateState.Available(info)
         } catch (ce: CancellationException) {
+            if (_state.value is AppUpdateState.Checking) {
+                _state.value = AppUpdateState.Idle
+            }
             throw ce
         } catch (t: Throwable) {
             _state.value = if (manual) {
@@ -125,53 +138,103 @@ class AppUpdateManager(
 
         try {
             val apkFile = withContext(dispatchers.io) {
+                if (!validateDownloadUrl(info.apkDownloadUrl)) {
+                    error("Untrusted update download URL")
+                }
+
                 val updatesDir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
                 updatesDir.listFiles()?.forEach { it.delete() }
 
                 val safeVersion = info.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 val targetFile = File(updatesDir, "IPTVmaster-$safeVersion.apk")
 
-                val request = Request.Builder()
-                    .url(info.apkDownloadUrl)
-                    .get()
-                    .build()
+                try {
+                    val safeClient = okHttpClient.newBuilder()
+                        .followRedirects(false)
+                        .followSslRedirects(false)
+                        .build()
 
-                okHttpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        error("HTTP ${response.code} downloading APK")
-                    }
-                    val body = response.body ?: error("Empty APK response")
-                    val totalBytes = body.contentLength().takeIf { it > 0L } ?: info.apkSizeBytes
-                    var downloaded = 0L
-                    var lastEmittedPct = -1
+                    var currentUrl = info.apkDownloadUrl
+                    var hops = 0
+                    while (true) {
+                        if (!validateDownloadUrl(currentUrl)) {
+                            error("Untrusted update redirect URL")
+                        }
+                        val request = Request.Builder()
+                            .url(currentUrl)
+                            .get()
+                            .build()
 
-                    body.byteStream().use { input ->
-                        FileOutputStream(targetFile).use { output ->
-                            val buffer = ByteArray(16 * 1024)
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                if (totalBytes > 0L) {
-                                    val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
-                                    if (pct != lastEmittedPct) {
-                                        lastEmittedPct = pct
-                                        _state.value = AppUpdateState.Downloading(info, pct / 100f)
+                        val response = safeClient.newCall(request).execute()
+                        if (response.code in REDIRECT_CODES) {
+                            val location = response.header("Location")
+                            response.close()
+                            if (location.isNullOrBlank() || hops >= MAX_REDIRECTS) {
+                                error("Too many or invalid redirects downloading APK")
+                            }
+                            val resolved = currentUrl.toHttpUrlOrNull()?.resolve(location)?.toString()
+                                ?: error("Invalid redirect URL downloading APK")
+                            currentUrl = resolved
+                            hops++
+                            continue
+                        }
+
+                        response.use { res ->
+                            if (!res.isSuccessful) {
+                                error("HTTP ${res.code} downloading APK")
+                            }
+                            val body = res.body ?: error("Empty APK response")
+                            val totalBytes = body.contentLength().takeIf { it > 0L } ?: info.apkSizeBytes
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            var downloaded = 0L
+                            var lastEmittedPct = -1
+
+                            body.byteStream().use { input ->
+                                FileOutputStream(targetFile).use { output ->
+                                    val buffer = ByteArray(16 * 1024)
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        output.write(buffer, 0, read)
+                                        digest.update(buffer, 0, read)
+                                        downloaded += read
+                                        if (totalBytes > 0L) {
+                                            val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                            if (pct != lastEmittedPct) {
+                                                lastEmittedPct = pct
+                                                _state.value = AppUpdateState.Downloading(info, pct / 100f)
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            if (downloaded <= 0L) {
+                                error("Downloaded APK is empty")
+                            }
+                            val expectedSha = info.apkSha256?.trim()?.lowercase()
+                            if (!expectedSha.isNullOrEmpty()) {
+                                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                                if (actualSha != expectedSha) {
+                                    error("APK checksum mismatch")
+                                }
+                            }
                         }
+                        break
                     }
-                    if (downloaded <= 0L) {
-                        targetFile.delete()
-                        error("Downloaded APK is empty")
+
+                    if (!verifyApkSignature(targetFile)) {
+                        error("APK signature verification failed")
                     }
+                    targetFile
+                } catch (t: Throwable) {
+                    targetFile.delete()
+                    throw t
                 }
-                targetFile
             }
             _state.value = AppUpdateState.ReadyToInstall(info, apkFile)
         } catch (ce: CancellationException) {
+            _state.value = AppUpdateState.Idle
             throw ce
         } catch (t: Throwable) {
             _state.value = AppUpdateState.Error(t.message ?: "Download failed", isManual = true)
@@ -220,11 +283,17 @@ class AppUpdateManager(
             val normalizedTag = normalizeVersion(dto.tagName)
             if (normalizedTag.isEmpty()) return null
 
+            val sha256 = apkAsset.digest
+                ?.removePrefix("sha256:")
+                ?.trim()
+                ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
+
             return AppUpdateInfo(
                 versionName = normalizedTag,
                 releaseNotes = dto.body?.trim().orEmpty(),
                 apkDownloadUrl = apkAsset.browserDownloadUrl,
                 apkSizeBytes = apkAsset.size,
+                apkSha256 = sha256,
             )
         }
     }
@@ -234,6 +303,66 @@ class AppUpdateManager(
             "https://api.github.com/repos/xMrOxy/IPTVmaster/releases/latest"
         private const val PREFERRED_APK_NAME = "IPTVmaster.apk"
         private const val UPDATES_DIR = "updates"
+        private const val MAX_REDIRECTS = 5
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+        private val TRUSTED_DOWNLOAD_HOSTS = setOf("github.com", "githubusercontent.com")
+
+        fun isTrustedDownloadUrl(url: String): Boolean {
+            val parsed = url.toHttpUrlOrNull() ?: return false
+            if (!parsed.isHttps) return false
+            val host = parsed.host.lowercase()
+            return TRUSTED_DOWNLOAD_HOSTS.any { allowed ->
+                host == allowed || host.endsWith(".$allowed")
+            }
+        }
+
+        private fun verifySameSigningCert(context: Context, apkFile: File): Boolean {
+            val pm = context.packageManager
+            val installedDigests = signingCertDigests(pm, packageName = context.packageName, apkPath = null)
+            if (installedDigests.isEmpty()) return false
+            val archiveDigests = signingCertDigests(pm, packageName = context.packageName, apkPath = apkFile.absolutePath)
+            return archiveDigests.isNotEmpty() && archiveDigests == installedDigests
+        }
+
+        private fun signingCertDigests(
+            pm: PackageManager,
+            packageName: String,
+            apkPath: String?,
+        ): Set<String> {
+            return runCatching {
+                val info = (
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                        if (apkPath != null) pm.getPackageArchiveInfo(apkPath, flags)
+                        else pm.getPackageInfo(packageName, flags)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        if (apkPath != null) pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES)
+                        else pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        if (apkPath != null) pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES)
+                        else pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                    }
+                    ) ?: return emptySet()
+
+                if (apkPath != null && info.packageName != packageName) return emptySet()
+
+                val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val signingInfo = info.signingInfo ?: return emptySet()
+                    if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+                    else signingInfo.signingCertificateHistory
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.signatures
+                } ?: return emptySet()
+
+                certs.map { sig ->
+                    MessageDigest.getInstance("SHA-256")
+                        .digest(sig.toByteArray())
+                        .joinToString("") { "%02x".format(it) }
+                }.toSet()
+            }.getOrDefault(emptySet())
+        }
 
         fun normalizeVersion(raw: String): String =
             raw.trim().removePrefix("v").removePrefix("V").substringBefore('-').substringBefore('+').trim()

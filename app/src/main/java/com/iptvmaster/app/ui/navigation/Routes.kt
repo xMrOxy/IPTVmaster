@@ -10,7 +10,6 @@ sealed class Route(val route: String) {
     data object LiveTv : Route("live")
     data object Vod : Route("vod")
     data object Series : Route("series")
-    data object Epg : Route("epg")
     data object Search : Route("search")
     data object Settings : Route("settings")
     data object SettingsCategory : Route("settings/{category}") {

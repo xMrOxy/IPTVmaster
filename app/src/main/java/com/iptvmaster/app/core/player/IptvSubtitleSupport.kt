@@ -259,17 +259,21 @@ class VobSubSubtitleParser(
     }
 
     private fun maybeInflate(bytes: ByteArray): ByteArray {
+        if (bytes.size > MAX_VOBSUB_HEADER_BYTES) return ByteArray(0)
         if (bytes.size >= 2 && bytes[0] == 0x78.toByte()) {
             val inflater = Inflater()
             try {
                 inflater.setInput(bytes)
-                val out = ByteArrayOutputStream(bytes.size * 2)
+                val out = ByteArrayOutputStream((bytes.size * 2).coerceAtMost(MAX_VOBSUB_HEADER_BYTES))
                 val buf = ByteArray(1024)
+                var total = 0
                 while (!inflater.finished()) {
                     val n = inflater.inflate(buf)
                     if (n <= 0) {
                         if (inflater.needsInput() || inflater.needsDictionary()) break
                     } else {
+                        total += n
+                        if (total > MAX_VOBSUB_HEADER_BYTES) return ByteArray(0)
                         out.write(buf, 0, n)
                     }
                 }
@@ -282,6 +286,10 @@ class VobSubSubtitleParser(
             }
         }
         return bytes
+    }
+
+    companion object {
+        private const val MAX_VOBSUB_HEADER_BYTES = 256 * 1024
     }
 
     internal fun decodeSpu(data: ByteArray, offset: Int, length: Int): Pair<Cue, Long>? {
